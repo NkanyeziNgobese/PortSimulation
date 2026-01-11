@@ -46,6 +46,18 @@ outputs/agentic_demo/
   agentic_summary.md
 ```
 
+Key Outputs/Artifacts (Option B demo):
+
+| Path | Purpose |
+| --- | --- |
+| `outputs/agentic_demo/baseline/` | Baseline run artifacts (kpis, metadata, plots, log). |
+| `outputs/agentic_demo/after/` | After-run artifacts with overrides applied. |
+| `outputs/agentic_demo/decision.json` | Decide stage output (top bottlenecks + recommended actions). |
+| `outputs/agentic_demo/overrides.json` | Apply stage output (bounded config patch). |
+| `outputs/agentic_demo/comparison.json` | Compare stage output (JSON KPI deltas). |
+| `outputs/agentic_demo/comparison.csv` | Compare stage output (tabular KPI deltas). |
+| `outputs/agentic_demo/agentic_summary.md` | Human-readable summary for reviewers. |
+
 ## How to review
 
 5-minute path:
@@ -59,6 +71,10 @@ outputs/agentic_demo/
 - Run `pytest -q` and re-run the demo with a different seed.
 
 ## System flow
+
+Named flow: Bounded Agentic Bottleneck Loop (Option B Demo) with 6 stages:
+Observe -> Diagnose -> Decide -> Apply -> Re-run -> Compare. The diagram below shows the loop;
+see `docs/agentic_loop_optionB.md` for the full walkthrough.
 
 ```mermaid
 flowchart TD
@@ -78,6 +94,24 @@ Stage ownership (code map):
 - Apply: `src/agent/apply.py`, `src/agent/policy.py`, and `src/sim/overrides.py`
 - Compare: `src/agent/compare.py`
 
+## Architecture (docs/)
+
+Named flow: Bounded Agentic Bottleneck Loop (Option B Demo) with 6 stages:
+Observe -> Diagnose -> Decide -> Apply -> Re-run -> Compare.
+
+Key Docs (architecture + agentic loop):
+
+| Doc | What it covers |
+| --- | --- |
+| `docs/agentic_loop_optionB.md` | Bounded Agentic Bottleneck Loop (Option B Demo) walkthrough and 6-stage flow. |
+| `docs/architecture.md` | System architecture and component responsibilities. |
+| `docs/agentic_loop.md` | Short summary of agentic loop variants. |
+| `docs/assumptions.md` | Modeling assumptions and data scope. |
+| `docs/limitations.md` | Known limitations and demo boundaries. |
+| `docs/failure_modes.md` | Failure modes and recovery steps. |
+| `docs/data_usage.md` | Data usage and provenance notes. |
+| `docs/explainers/AGENTIC_LOOP_WALKTHROUGH.md` | Interview-style loop explanation and talk track. |
+
 ## Screenshots (evidence)
 
 Where to find screenshots: `docs/screenshots/`.
@@ -89,7 +123,7 @@ Output artifacts proof:
 ![Output artifacts proof](docs/screenshots/output_artifacts_proof_screenshot.png)
 
 Before vs after:
-![Before vs after](docs/screenshots/before_and_after_screenshot.png)
+![Before vs after (before_and_after_screenshot.png)](docs/screenshots/before_and_after_plot_screenshot.png)
 
 Agentic summary:
 ![Agentic summary](docs/screenshots/agentic_summary_screenshot.png)
@@ -100,6 +134,23 @@ Agentic summary:
 - Option B is bounded to one iteration with a fixed seed to keep A/B comparisons auditable and reproducible.
 - Guardrails are strict: +1 deltas, max_actions, max_total_delta, and no demand/flow/dwell/data edits.
 - Interpretability is prioritized over optimality so a reviewer can trace each change to an observed bottleneck.
+
+## Assumptions (demo stack)
+
+- Synthetic arrivals and timings are used; this is not real Transnet/TNPA operational data.
+- Demo scenarios are scaled/illustrative and intended for reproducible A/B tests.
+- Option B runs one iteration for reviewer-friendliness and bounded change.
+- Deterministic replay intent: the same seed is used for baseline vs after for fairness.
+- Nuance: the same seed may not produce identical per-entity samples if overrides change event ordering and RNG draw order.
+
+## Limitations (honest and interview-ready)
+
+- The Option B loop is demo-stack only; the notebook/full-data path is not integrated into the loop.
+- Bottleneck diagnosis relies on stage waits and point-in-time context (no utilization or time-series queues).
+- The action map is small and deltas are bounded; some bottlenecks have no safe mapping (e.g., pre_pickup_wait).
+- Financial/space constraints are not modeled; guardrails are operationally motivated, not cost-optimized.
+- Event-driven sims can change RNG draw ordering across configs, so per-entity traces can differ with the same seed.
+- Results are "simulation suggests", not operational advice.
 
 ## Failure modes and recovery
 
