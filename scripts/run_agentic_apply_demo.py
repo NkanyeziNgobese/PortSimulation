@@ -1,5 +1,5 @@
 # ====================================================================================================
-# Interview Walkthrough - Bounded Agentic Bottleneck Loop (Option B Demo)
+# Walkthrough - Bounded Agentic Bottleneck Loop (Option B Demo)
 #
 # This script is the Option B "orchestrator": it wires together the simulation runner + a small agent
 # pipeline to do one bounded "recommend -> apply -> re-run -> compare" pass.
@@ -38,6 +38,13 @@
 #     overrides change (not the random noise).
 #   - Nuance: same seed does NOT guarantee identical per-entity samples if overrides change event ordering
 #     and therefore change the order/number of RNG draws.
+#   - Concrete example (Option B demo stack):
+#     baseline num_loaders=2 -> after num_loaders=3 (delta +1). With more loaders, some containers
+#     wait less, start service earlier, and trigger service-time draws sooner. That shifts which RNG
+#     draw gets assigned to which container, even with the same seed.
+#   - Interview takeaway:
+#     "Same seed makes the run reproducible for a given config, but changing capacities can shift RNG draw order.
+#      That's why we compare aggregate KPIs rather than expecting identical per-container traces."
 # - Confidence:
 #   - In this demo, "confidence" means data completeness (schema/column coverage), NOT model accuracy.
 #   - Low confidence means we do not have enough evidence to recommend/apply changes.
@@ -422,7 +429,7 @@ def main() -> int:
 
 
 # ----------------------------------------------------------------------------------------------------
-# Closing notes (for interviews / demos)
+# Closing notes
 #
 # What this script proves:
 # - A bounded, auditable agent loop can identify bottlenecks from KPIs, propose limited changes, apply them,
