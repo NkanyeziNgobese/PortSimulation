@@ -8,7 +8,7 @@ from __future__ import annotations
 # - apply.py uses this policy to decide whether to accept, skip, or stop applying actions.
 # ====================================================================================================
 #
-# Interview soundbite:
+# 
 # "This file is the tiny rules engine that prevents the agent from over-correcting:
 #  it limits how many knobs we turn and how far we turn them."
 # ====================================================================================================
