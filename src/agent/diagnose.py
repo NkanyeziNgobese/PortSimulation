@@ -160,6 +160,10 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
     missing_required = [col for col in required_cols if col not in df.columns]
     missing_optional = [col for col in OPTIONAL_CONTEXT if col not in df.columns]
     missing_columns = sorted(set(missing_required + missing_optional))
+    # We use a set to avoid duplicates in case a column is both required and optional, which could never happen since they are disjoint sets.
+    # There is no element of STAGE_CANDIDATES that is also in OPTIONAL_CONTEXT.
+    # Adding missing_required and missing_optional results in a sorted list of all missing columns.
+
     # Teaching note (governance):
     # - We include `missing_columns` in the output so reviewers can see what evidence was available.
     # - Missing required columns can degrade confidence (and upstream can choose "no-apply").
@@ -170,6 +174,7 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
     # - p95_total_time surfaces tail latency (congestion tends to create long tails)
     mean_total = _safe_mean(df["total_time"]) if "total_time" in df.columns else None
     p95_total = _safe_p95(df["total_time"]) if "total_time" in df.columns else None
+    # A higher p95 indicates more extreme delays for some containers, which is important in congestion contexts.
 
     stage_rankings = []
     for stage in STAGE_CANDIDATES:
@@ -179,7 +184,7 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
         # For each stage (e.g., scan_wait), compute its average wait and its share of total_time.
         # "Contribution" is defined as: mean(stage_wait) / mean(total_time), using rows where both exist.
         #
-        # Teaching note:
+        # Notes on contribution:
         # - contribution = mean(stage_wait) / mean(total_time)
         # - This is a heuristic attribution (not causal proof). It helps prioritize which "knob" to try
         #   first when we only allow a small number of actions.
@@ -187,11 +192,14 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
         notes: List[str] = []
         contribution = None
         stage_series = df[stage]
+        # stage series means the wait times for this specific stage across all containers
         mean_wait = _safe_mean(stage_series)
         if "total_time" not in df.columns:
             notes.append("missing_total_time")
         else:
+            # We drop any rows where either total_time or the specific stage wait is NaN to ensure accurate calculation
             subset = df[["total_time", stage]].dropna()
+            
             mean_total_stage = _safe_mean(subset["total_time"])
             if mean_total_stage is None or mean_total_stage <= 0:
                 notes.append("missing_total_time")

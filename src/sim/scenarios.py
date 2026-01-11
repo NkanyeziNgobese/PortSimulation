@@ -270,6 +270,5 @@ def get_scenario(name: str, demo: bool) -> ScenarioConfig:
     )
 
 
-# Interview "return to orchestrator" note:
 # - After this module returns a ScenarioConfig (or dict), the Option B orchestrator passes it into
 #   `run_simulation.run_demo(...)` and continues the loop with Diagnose → Decide → Apply → Compare.

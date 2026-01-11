@@ -30,7 +30,7 @@
 # - Single iteration (no repeated search / optimization loop)
 # - Low confidence (< 0.5) -> no-apply (still writes decision + summary)
 #
-# Teaching notes (3 ideas that make this demo credible in an interview):
+# Notes:
 # - Seed + determinism:
 #   - A "seed" is a number that initializes the pseudo-random number generator (PRNG).
 #   - Determinism here means: same code + same config + same seed => reproducible outputs.
@@ -38,13 +38,13 @@
 #     overrides change (not the random noise).
 #   - Nuance: same seed does NOT guarantee identical per-entity samples if overrides change event ordering
 #     and therefore change the order/number of RNG draws.
-#   - Concrete example (Option B demo stack):
-#     baseline num_loaders=2 -> after num_loaders=3 (delta +1). With more loaders, some containers
-#     wait less, start service earlier, and trigger service-time draws sooner. That shifts which RNG
-#     draw gets assigned to which container, even with the same seed.
-#   - Interview takeaway:
-#     "Same seed makes the run reproducible for a given config, but changing capacities can shift RNG draw order.
-#      That's why we compare aggregate KPIs rather than expecting identical per-container traces."
+#       - Concrete example (Option B demo stack):
+#             baseline num_loaders=2 -> after num_loaders=3 (delta +1). With more loaders, some containers
+#             wait less, start service earlier, and trigger service-time draws sooner. That shifts which RNG
+#             draw gets assigned to which container, even with the same seed.
+#       - Interview takeaway:
+#             Same seed makes the run reproducible for a given config, but changing capacities can shift RNG draw order.
+#             That's why we compare aggregate KPIs rather than expecting identical per-container traces.
 # - Confidence:
 #   - In this demo, "confidence" means data completeness (schema/column coverage), NOT model accuracy.
 #   - Low confidence means we do not have enough evidence to recommend/apply changes.
@@ -52,7 +52,7 @@
 #   - Congestion creates long tails (a few cases get very delayed).
 #   - We report mean and p95 together to show both the typical case and the painful tail.
 #
-# Failure modes and recovery (interview talk track; compact table):
+# Failure modes and recovery :
 # +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
 # | Failure mode                    | Stage     | Detection                    | Recovery                      | Artifact produced         |
 # +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
@@ -64,9 +64,9 @@
 # | Output dir not writable         | Observe   | mkdir/write error            | Abort and report path         | none (write failed)       |
 # +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
 #
-# Interviewer script (2 lines):
-# "These failure modes are deliberate guardrails: if evidence is missing, metrics are incomplete, or
-# reproducibility is questionable, we stop early and return a safe recommendation-only artifact."
+# 
+# These failure modes are deliberate guardrails: if evidence is missing, metrics are incomplete, or
+# reproducibility is questionable, we stop early and return a safe recommendation-only artifact.
 #
 # CLI entrypoint: how to run this loop
 # - Example command:
@@ -82,13 +82,14 @@
 #   - Re-run: after run with overrides
 # - It writes decision/overrides/comparison artifacts for auditability.
 #
-# Why one iteration + what deltas mean (interview talk track)
+# Why one iteration + what deltas mean
 # - We cap Option B at ONE iteration for safety, auditability, and clear attribution.
 # - delta = change from baseline (usually +1 for resource counts).
 # - Deltas are guardrails: small, interpretable patches instead of rewriting full configs.
 #
-# Interview soundbite (verbatim):
-# "We cap the loop at one iteration to keep it safe, auditable, and comparable. Option B is a controlled demo: apply a small, bounded change once, then prove the impact with a deterministic rerun and a clear comparison artifact."
+# 
+# We cap the loop at one iteration to keep it safe, auditable, and comparable. 
+# Option B is a controlled demo: apply a small, bounded change once, then prove the impact with a deterministic rerun and a clear comparison artifact.
 #
 # Concrete examples:
 # - Example 1 (resource): baseline num_gate_in=1, delta=+1 -> override num_gate_in=2
@@ -278,14 +279,14 @@ def run_agentic_demo(
 
     # Observe: run the baseline simulation and write `baseline/kpis.csv`, `baseline/metadata.json`, logs, plots.
     #
-    # Teaching note (seed + determinism, with an important nuance):
+    # Notes:
     # - The simulation uses pseudo-random sampling (arrivals, dwell times, service times).
     # - `seed` initializes the pseudo-random number generator (PRNG).
     # - Determinism here means: same code + same config + same seed => reproducible outputs.
     # - We reuse the same seed for baseline and after to reduce random variation in the A/B comparison.
     # - Nuance: same seed does NOT guarantee identical per-container samples if overrides change event ordering
     #   and therefore change the order/number of RNG draws.
-    # Talk-track: "We fix the seed to control randomness and make before/after runs comparable."
+
     run_simulation.run_demo(base_config, seed=seed, out_dir=baseline_dir)
 
     # Diagnose: read the baseline KPIs and produce a diagnostics payload (incl. confidence + bottlenecks).

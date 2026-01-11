@@ -1,3 +1,13 @@
+# ====================================================================================================
+# How this file fits into the Bounded Agentic Bottleneck Loop (Option B Demo)
+#
+# - scripts/run_simulation.py is the CLI driver: it builds a config, applies overrides, then calls
+#   run_simulation(config, seed) here.
+# - This module is the simulation core for Observe and Re-run:
+#   it produces baseline/after KPIs deterministically per (config, seed).
+# - Diagnose / Decide / Apply / Compare happen outside this module.
+# ====================================================================================================
+
 from __future__ import annotations
 
 import random
@@ -11,7 +21,12 @@ from .metrics import metrics_to_dataframe
 from .scenarios import ScenarioConfig
 
 
-# Teaching note (seed + determinism):
+# ----------------------------------------------------------------------------------------------------
+# set_seed
+# Purpose (simple): Initialize RNG streams for a reproducible simulation run.
+# Why it exists in the flow: Observe/Re-run must be repeatable per (config, seed).
+# ----------------------------------------------------------------------------------------------------
+# Note (seed + determinism):
 # - The simulation uses randomness for arrivals and sampled times (dwell, service, routing choices).
 # - A seed initializes the pseudo-random number generator (PRNG), making those "random" draws repeatable.
 # - We seed both Python's `random` and NumPy's RNG so a run can be reproduced end-to-end.
@@ -20,11 +35,22 @@ from .scenarios import ScenarioConfig
 # - Nuance: same seed does NOT guarantee identical per-entity samples across different configs.
 #   In event-driven simulations, capacity changes can change event ordering, which can change the order/number
 #   of RNG draws and therefore change the sampled times for specific entities.
+#
+# Concrete micro-example (loaders, Container A and Container B):
+# - Baseline num_loaders=2: Container A draws loading time first, Container B later.
+# - After num_loaders=3: Container B may start earlier, so the RNG draw order changes.
+# - Takeaway: same seed makes each (config, seed) reproducible, but per-entity samples can differ across configs.
+#   That is why we compare aggregate KPIs (mean/p95) rather than expecting identical traces.
 def set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
 
 
+# ----------------------------------------------------------------------------------------------------
+# _sample_banded_dwell
+# Purpose (simple): Sample a dwell time from weighted bands.
+# Randomness introduced: random.random + random.uniform.
+# ----------------------------------------------------------------------------------------------------
 def _sample_banded_dwell(bands: List[Tuple[float, float, float]]) -> float:
     r = random.random()
     cumulative = 0.0
@@ -36,22 +62,43 @@ def _sample_banded_dwell(bands: List[Tuple[float, float, float]]) -> float:
     return random.uniform(start_mins, end_mins)
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_import_dwell_minutes
+# Purpose (simple): Sample import dwell time (offset + banded dwell).
+# ----------------------------------------------------------------------------------------------------
 def sample_import_dwell_minutes(config: ScenarioConfig) -> float:
     return config.offset_after_discharge_mins + _sample_banded_dwell(config.import_dwell_bands)
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_transship_dwell_minutes
+# Purpose (simple): Sample transshipment dwell time from bands.
+# ----------------------------------------------------------------------------------------------------
 def sample_transship_dwell_minutes(config: ScenarioConfig) -> float:
     return _sample_banded_dwell(config.transship_dwell_bands)
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_export_dwell_minutes
+# Purpose (simple): Sample export dwell time uniformly.
+# ----------------------------------------------------------------------------------------------------
 def sample_export_dwell_minutes(config: ScenarioConfig) -> float:
     return random.uniform(config.export_dwell_min, config.export_dwell_max)
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_teu_size
+# Purpose (simple): Sample container size (20ft vs 40ft).
+# ----------------------------------------------------------------------------------------------------
 def sample_teu_size(config: ScenarioConfig) -> int:
     return 2 if random.random() < config.pct_40ft else 1
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_yard_move_time
+# Purpose (simple): Sample yard move time with an occupancy penalty when the yard is congested.
+# Queueing effect: higher yard occupancy increases move times via rehandle_alpha.
+# ----------------------------------------------------------------------------------------------------
 def sample_yard_move_time(config: ScenarioConfig, yard: simpy.Container) -> float:
     base = random.triangular(config.yard_move_min, config.yard_move_mode, config.yard_move_max)
     if config.yard_capacity <= 0:
@@ -65,6 +112,10 @@ def sample_yard_move_time(config: ScenarioConfig, yard: simpy.Container) -> floa
     return max(0.0, base * penalty)
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_loading_time
+# Purpose (simple): Sample loader service time from a triangular distribution.
+# ----------------------------------------------------------------------------------------------------
 def sample_loading_time(config: ScenarioConfig) -> float:
     # RNG draw note: service-time samples are consumed as events are processed.
     # Changing resource capacity (e.g., more loaders) can change event ordering and thus the order of RNG draws.
@@ -75,6 +126,10 @@ def sample_loading_time(config: ScenarioConfig) -> float:
     )
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_gate_in_time
+# Purpose (simple): Sample gate-in service time.
+# ----------------------------------------------------------------------------------------------------
 def sample_gate_in_time(config: ScenarioConfig) -> float:
     return random.triangular(
         config.gate_in_time_min,
@@ -83,6 +138,10 @@ def sample_gate_in_time(config: ScenarioConfig) -> float:
     )
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_gate_out_time
+# Purpose (simple): Sample gate-out service time.
+# ----------------------------------------------------------------------------------------------------
 def sample_gate_out_time(config: ScenarioConfig) -> float:
     return random.triangular(
         config.gate_out_time_min,
@@ -91,6 +150,10 @@ def sample_gate_out_time(config: ScenarioConfig) -> float:
     )
 
 
+# ----------------------------------------------------------------------------------------------------
+# sample_ship_flow_type
+# Purpose (simple): Sample ship flow type based on import vs transship mix.
+# ----------------------------------------------------------------------------------------------------
 def sample_ship_flow_type(config: ScenarioConfig) -> str:
     total = config.p_import + config.p_transship
     if total <= 0:
@@ -99,6 +162,11 @@ def sample_ship_flow_type(config: ScenarioConfig) -> str:
     return "IMPORT" if r < config.p_import else "TRANSSHIP"
 
 
+# ----------------------------------------------------------------------------------------------------
+# select_containers_for_truck
+# Purpose (simple): Pick containers for a truck based on TEU capacity and availability.
+# Queueing effect: selection depends on current ready_store contents.
+# ----------------------------------------------------------------------------------------------------
 def select_containers_for_truck(env, ready_store, truck_capacity_teu: int):
     if not ready_store.items:
         first = yield ready_store.get()
@@ -127,6 +195,12 @@ def select_containers_for_truck(env, ready_store, truck_capacity_teu: int):
     return [c]
 
 
+# ----------------------------------------------------------------------------------------------------
+# container_process
+# Purpose (simple): SimPy process for a single container from ship through yard to scan or truck.
+# Where randomness appears: dwell, yard move time, loading time (indirectly via sample_* functions).
+# Where capacities affect ordering: cranes, yard_equipment, scanners, loaders resources.
+# ----------------------------------------------------------------------------------------------------
 def container_process(
     env,
     container_id: str,
@@ -218,6 +292,10 @@ def container_process(
     record_container_metrics(container_id, t)
 
 
+# ----------------------------------------------------------------------------------------------------
+# export_container_process
+# Purpose (simple): SimPy process for an export container (gate-in -> yard -> truck -> loading).
+# ----------------------------------------------------------------------------------------------------
 def export_container_process(
     env,
     container_id: str,
@@ -271,6 +349,11 @@ def export_container_process(
     record_container_metrics(container_id, t)
 
 
+# ----------------------------------------------------------------------------------------------------
+# truck_process
+# Purpose (simple): SimPy process for a truck pickup/drop sequence.
+# Where capacities affect ordering: gate_in, yard_equipment, loaders, gate_out resources.
+# ----------------------------------------------------------------------------------------------------
 def truck_process(
     env,
     truck_id: int,
@@ -349,6 +432,11 @@ def truck_process(
             record_container_metrics(container_id, t)
 
 
+# ----------------------------------------------------------------------------------------------------
+# arrival_generator
+# Purpose (simple): Generate ship arrivals and start container processes.
+# Randomness introduced: interarrival times (random.expovariate) and flow type selection.
+# ----------------------------------------------------------------------------------------------------
 def arrival_generator(
     env,
     config: ScenarioConfig,
@@ -390,6 +478,11 @@ def arrival_generator(
         container_id += 1
 
 
+# ----------------------------------------------------------------------------------------------------
+# export_arrival_generator
+# Purpose (simple): Generate export arrivals and start export container processes.
+# Randomness introduced: interarrival times (random.expovariate).
+# ----------------------------------------------------------------------------------------------------
 def export_arrival_generator(
     env,
     config: ScenarioConfig,
@@ -424,6 +517,10 @@ def export_arrival_generator(
         export_id += 1
 
 
+# ----------------------------------------------------------------------------------------------------
+# build_truck_teu_rate_fn
+# Purpose (simple): Build a 24-hour rate function for truck arrivals.
+# ----------------------------------------------------------------------------------------------------
 def build_truck_teu_rate_fn(hourly_teu_rate: List[float]) -> Callable[[float], float]:
     if len(hourly_teu_rate) != 24:
         raise ValueError("hourly_truck_teu_rate must have 24 values.")
@@ -435,6 +532,11 @@ def build_truck_teu_rate_fn(hourly_teu_rate: List[float]) -> Callable[[float], f
     return rate_fn
 
 
+# ----------------------------------------------------------------------------------------------------
+# truck_arrival_generator
+# Purpose (simple): Generate truck arrivals based on hourly TEU rates and start truck processes.
+# Randomness introduced: interarrival times (random.expovariate).
+# ----------------------------------------------------------------------------------------------------
 def truck_arrival_generator(
     env,
     config: ScenarioConfig,
@@ -482,6 +584,12 @@ def truck_arrival_generator(
         truck_id += 1
 
 
+# Demo map (run_simulation)
+# 1) set_seed(seed) -> deterministic RNG stream for this run
+# 2) create SimPy env + resources (cranes, scanners, loaders, gates, yard)
+# 3) start generators (ship arrivals, export arrivals, truck arrivals)
+# 4) env.run(until=run_until)
+# 5) convert timestamps -> KPI dataframe via metrics_to_dataframe
 def run_simulation(config: ScenarioConfig, seed: int) -> pd.DataFrame:
     # Reset RNG streams for this run (deterministic replay when code + inputs + seed are the same).
     # Note: determinism is per (config, seed). If config changes event ordering, per-entity samples can diverge.
@@ -548,3 +656,10 @@ def run_simulation(config: ScenarioConfig, seed: int) -> pd.DataFrame:
     env.run(until=run_until)
 
     return metrics_to_dataframe(metrics)
+
+
+# ----------------------------------------------------------------------------------------------------
+# Closing statement
+# - Guarantees: for a fixed (config, seed), this module produces reproducible KPI data for Observe/Re-run.
+# - Does NOT guarantee: identical per-entity traces across different configs (event ordering can change RNG draw order).
+# ----------------------------------------------------------------------------------------------------
