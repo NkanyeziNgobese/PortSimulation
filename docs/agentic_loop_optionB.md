@@ -39,6 +39,24 @@ For the demo, one iteration keeps the loop safe, auditable, and comparable.
 - Talk track: "We fix the seed to control randomness and make before/after runs comparable; differences are
   primarily attributable to the applied overrides rather than random noise."
 
+## Nuance: same seed, different event ordering
+
+Mini timeline example (loader queue, Container A and Container B):
+
+Baseline (num_loaders=2):
+  t0: Container A and Container B arrive at loader queue
+  t1: Container A starts loading first -> RNG draw #1 for loading time
+  t2: Container B starts loading later -> RNG draw #2 for loading time
+
+After (num_loaders=3, delta +1):
+  t0: Container A and Container B arrive at loader queue
+  t1: Container A and Container B can start loading sooner (more capacity) -> RNG draws happen earlier and may swap order
+  t2: Downstream events (gate out, yard moves) now consume later draws in a different sequence
+
+Key idea:
+- The seed still controls the RNG stream, but changing resource capacity changes when draws are consumed.
+- That is why we compare aggregate KPIs rather than expecting identical per-container traces.
+
 ## Guardrails
 
 - Allowed params only: `num_scanners`, `num_loaders`, `yard_equipment_capacity`,

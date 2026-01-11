@@ -66,6 +66,8 @@ def sample_yard_move_time(config: ScenarioConfig, yard: simpy.Container) -> floa
 
 
 def sample_loading_time(config: ScenarioConfig) -> float:
+    # RNG draw note: service-time samples are consumed as events are processed.
+    # Changing resource capacity (e.g., more loaders) can change event ordering and thus the order of RNG draws.
     return random.triangular(
         config.loading_time_min,
         config.loading_time_mode,
