@@ -32,6 +32,7 @@ from .actions import (
     MAX_ACTIONS_DEFAULT,
     MAX_TOTAL_DELTA_DEFAULT,
 )
+from .policy import check_action_policy
 
 
 DEFAULT_CONFIDENCE_THRESHOLD = 0.5
@@ -110,16 +111,25 @@ def recommend(
                 notes.append(f"No safe action mapped for stage: {stage}.")
                 continue
             for action in actions:
-                if len(recommended_actions) >= max_actions:
-                    break
                 param = action.get("param")
-                delta = int(action.get("delta", 0))
                 if not param or param in seen_params:
                     continue
-                if total_delta + delta > max_total_delta:
+
+                policy_status = check_action_policy(
+                    action,
+                    applied_count=len(recommended_actions),
+                    max_actions=max_actions,
+                    total_delta=total_delta,
+                    max_total_delta=max_total_delta,
+                )
+                if policy_status.reached_max_actions:
+                    break
+                if policy_status.exceeded_total_delta:
                     # Failure mode (Decide / governance): total delta budget exhausted.
                     notes.append("Max total delta budget exhausted; cannot recommend more actions.")
                     break
+
+                delta = policy_status.delta
                 # Build a recommendation record (the Apply step will later translate this into overrides).
                 recommended_actions.append(
                     {
