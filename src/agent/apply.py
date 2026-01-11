@@ -21,6 +21,9 @@ def apply_actions(
     applied: List[dict] = []
     total_delta = 0
 
+    # Core idea: apply a small delta to the baseline value to produce overrides.json.
+    # - baseline + delta -> new_value (e.g., num_gate_in 1 + 1 -> 2)
+    # - max_actions caps the number of changes; max_total_delta caps the total change budget
     for action in recommended_actions:
         if len(applied) >= max_actions:
             # Bound on number of actions: stop adding more.

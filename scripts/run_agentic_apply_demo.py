@@ -74,6 +74,27 @@
 #   - Observe: baseline run
 #   - Re-run: after run with overrides
 # - It writes decision/overrides/comparison artifacts for auditability.
+#
+# Why one iteration + what deltas mean (interview talk track)
+# - We cap Option B at ONE iteration for safety, auditability, and clear attribution.
+# - delta = change from baseline (usually +1 for resource counts).
+# - Deltas are guardrails: small, interpretable patches instead of rewriting full configs.
+#
+# Interview soundbite (verbatim):
+# "We cap the loop at one iteration to keep it safe, auditable, and comparable. Option B is a controlled demo: apply a small, bounded change once, then prove the impact with a deterministic rerun and a clear comparison artifact."
+#
+# Concrete examples:
+# - Example 1 (resource): baseline num_gate_in=1, delta=+1 -> override num_gate_in=2
+# - Example 2 (budget): max_total_delta=2 means we can apply at most two +1 resource increases total
+#
+# ASCII summary box (governance mapping):
+# +------------------+-------------------------------+
+# | Guardrail        | Meaning                       |
+# +------------------+-------------------------------+
+# | max_actions      | cap on number of changes      |
+# | max_total_delta  | cap on total delta budget     |
+# | delta            | change from baseline (+1)     |
+# +------------------+-------------------------------+
 # ====================================================================================================
 
 import argparse
@@ -262,6 +283,7 @@ def run_agentic_demo(
     diagnostics = diagnose_kpis_path(kpis_path)
 
     # Decide: turn diagnostics into a bounded recommendation set (and persist it for auditability).
+    # Deltas are proposed here (recommendation stage): small, bounded changes from the baseline.
     decision = recommend(diagnostics, max_actions=max_actions)
     _write_json(out_dir / "decision.json", decision)
 
@@ -275,6 +297,7 @@ def run_agentic_demo(
     summary_path = out_dir / "agentic_summary.md"
     if float(diagnostics.get("confidence", 0.0)) < 0.5:
         # Failure mode (Decide): low confidence -> recommendation-only artifacts, no apply.
+        # One-iteration guardrail: we stop here to avoid compounding uncertainty.
         _build_summary(out_dir, diagnostics, decision, [], None)
         return {
             "decision": decision,
@@ -287,6 +310,7 @@ def run_agentic_demo(
     baseline_config = baseline_metadata.get("config_used") or base_config
 
     # Apply: convert recommendations into concrete config overrides (bounded by `max_actions` and guardrails).
+    # Deltas become overrides here (baseline + delta -> new value), still bounded by budgets.
     overrides, applied_actions = apply_actions(
         baseline_config,
         decision.get("recommended_actions", []),
@@ -297,6 +321,7 @@ def run_agentic_demo(
     # Nothing to apply (or everything was blocked by guardrails) -> write summary and stop.
     if not overrides:
         # Failure mode (Apply): no safe overrides -> stop before re-run; keep decision + summary.
+        # This is the "one iteration" guardrail in action: we do not force changes.
         _build_summary(out_dir, diagnostics, decision, applied_actions, None)
         return {
             "decision": decision,

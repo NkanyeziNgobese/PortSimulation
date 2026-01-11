@@ -20,6 +20,12 @@ Option B runs a single, bounded intervention loop on the demo stack
    - python scripts/run_agentic_apply_demo.py --seed 123 --max-actions 2 --out outputs/agentic_demo
 3) Inspect artifacts in the output folder (kpis.csv, metadata.json, decision.json, overrides.json, comparison.json, agentic_summary.md).
 
+## Why one iteration (Option B demo constraint)
+
+- One iteration keeps attribution clean: any change in KPIs is tied to a single, bounded set of deltas.
+- It keeps the demo auditable and safe: apply a small patch once, then compare.
+- This is a deliberate scope limit for reviewers, not an optimization loop.
+
 ## Determinism and fairness
 
 - The simulation uses pseudo-random sampling (arrivals, dwell times, service times).
