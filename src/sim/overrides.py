@@ -100,6 +100,8 @@ def apply_overrides(config: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[s
     if not overrides:
         return dict(config)
 
+    # CLI note: overrides.json is treated as a small "patch" applied to a full base config.
+    # We validate keys and types to prevent unsafe parameter injection from the command line.
     # Failure mode (Apply / safety gate):
     # - Unknown keys, wrong types, or invalid resources trigger a hard stop.
     # - This prevents unsafe parameter injection and preserves model sanity.

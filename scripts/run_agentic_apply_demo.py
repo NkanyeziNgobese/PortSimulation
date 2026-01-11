@@ -60,6 +60,20 @@
 # Interviewer script (2 lines):
 # "These failure modes are deliberate guardrails: if evidence is missing, metrics are incomplete, or
 # reproducibility is questionable, we stop early and return a safe recommendation-only artifact."
+#
+# CLI entrypoint: how to run this loop
+# - Example command:
+#   python scripts/run_agentic_apply_demo.py --seed 123 --max-actions 2 --out outputs/agentic_demo
+# - --seed: determinism across baseline and after
+# - --max-actions: governance cap on how many changes we will apply
+# - --out: artifact folder for auditability (decision.json, overrides.json, comparison.json, summary)
+#
+# CLI -> Loop mapping
+# - Running this script triggers the full 6-stage loop.
+# - Internally it calls run_simulation.run_demo(...) twice:
+#   - Observe: baseline run
+#   - Re-run: after run with overrides
+# - It writes decision/overrides/comparison artifacts for auditability.
 # ====================================================================================================
 
 import argparse
@@ -332,9 +346,14 @@ def run_agentic_demo(
 # Why it matters: Makes the demo repeatable with the same seed and bounded action budget.
 # ----------------------------------------------------------------------------------------------------
 def parse_args() -> argparse.Namespace:
+    # Teaching note: "parse" means read CLI flags and turn them into a structured args object.
+    # Teaching note: "flags" are the --named switches in the command prompt.
     parser = argparse.ArgumentParser(description="Run Option B agentic demo with auto-apply.")
+    # --seed example: --seed 123 (fixed seed for reproducible baseline/after comparison)
     parser.add_argument("--seed", type=int, default=123)
+    # --max-actions example: --max-actions 2 (bounded changes for governance)
     parser.add_argument("--max-actions", type=int, default=2)
+    # --out example: --out outputs/agentic_demo (where artifacts are written)
     parser.add_argument("--out", help="Output directory path.")
     return parser.parse_args()
 
@@ -349,10 +368,15 @@ def parse_args() -> argparse.Namespace:
 # ----------------------------------------------------------------------------------------------------
 def main() -> int:
     args = parse_args()
+    # CLI args -> runtime inputs:
+    # - out_dir: where artifacts are written
+    # - seed: reproducibility across baseline/after
+    # - max_actions: governance cap on changes
     out_dir = Path(args.out) if args.out else _default_out_dir(ROOT)
     result = run_agentic_demo(out_dir=out_dir, seed=args.seed, max_actions=args.max_actions)
     applied_actions = result.get("applied_actions") or []
     summary_path = result.get("summary_path")
+    # We print artifact locations so a reviewer can open and audit the outputs immediately.
     print(f"Wrote agentic demo outputs to {out_dir}")
     if applied_actions:
         actions_text = "; ".join(
