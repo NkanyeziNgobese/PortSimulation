@@ -64,6 +64,9 @@ Guardrails:
 - Forbidden changes: arrivals, flow mix, dwell distributions, vessel-layer toggles,
   or any edits to `outputs/web` exports.
 
+The demo intentionally runs a single iteration for auditability and fast review.
+Multiple iterations are future work and would require stronger governance.
+
 Claims boundary: "simulation suggests... not operational advice."
 Screenshots in `docs/screenshots/` correspond to running
 `python scripts/run_agentic_apply_demo.py --seed 123 --max-actions 2 --out outputs/agentic_demo`.

@@ -95,6 +95,11 @@
 # | max_total_delta  | cap on total delta budget     |
 # | delta            | change from baseline (+1)     |
 # +------------------+-------------------------------+
+#
+# If we looped repeatedly, here is what would break down:
+# - runtime (longer runs, slower reviewer feedback)
+# - artifact explosion (many folders, harder audit trail)
+# - explanation clarity / attribution (hard to say which change caused what)
 # ====================================================================================================
 
 import argparse
