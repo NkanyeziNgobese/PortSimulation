@@ -39,7 +39,7 @@ def apply_actions(
     # Failure mode (Apply / governance):
     # - If action bounds are exceeded (max_actions, max_total_delta, per-param min/max), we skip or abort.
     # - The goal is safety: prefer "no apply" over forcing unsafe changes.
-    # Teaching note (delta + one-iteration guardrails):
+    # Note (delta + one-iteration guardrails):
     # - delta = size of a single knob turn (here constrained to +1).
     # - total_delta = cumulative budget spent across actions.
     # - max_actions = how many knobs we can touch in this single Option B iteration.
