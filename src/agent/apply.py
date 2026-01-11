@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Dict, List, Tuple
 
 from .actions import MAX_ACTIONS_DEFAULT, MAX_TOTAL_DELTA_DEFAULT
+from .policy import check_action_policy
 
 
 def apply_actions(
@@ -25,18 +26,21 @@ def apply_actions(
     # - baseline + delta -> new_value (e.g., num_gate_in 1 + 1 -> 2)
     # - max_actions caps the number of changes; max_total_delta caps the total change budget
     for action in recommended_actions:
-        if len(applied) >= max_actions:
+        policy_status = check_action_policy(
+            action,
+            applied_count=len(applied),
+            max_actions=max_actions,
+            total_delta=total_delta,
+            max_total_delta=max_total_delta,
+        )
+        if policy_status.reached_max_actions:
             # Bound on number of actions: stop adding more.
             break
-
-        delta = int(action.get("delta", 0))
-        if delta < 0:
-            raise ValueError("Action delta must be non-negative.")
-        if delta > 1:
-            raise ValueError("Action delta must be +1 per guardrails.")
-        if total_delta + delta > max_total_delta:
+        if policy_status.exceeded_total_delta:
             # Bound on total change magnitude: stop before exceeding.
             break
+
+        delta = policy_status.delta
 
         param = action.get("param")
         if not param or param not in baseline_config:
