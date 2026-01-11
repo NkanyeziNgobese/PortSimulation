@@ -64,6 +64,8 @@ DEFAULT_ACTION_BOUNDS = {
 # ACTION_MAP:
 # - Keys are stage wait column names produced by Diagnose (see src/agent/diagnose.py).
 # - Values are lists of safe actions we know how to justify and validate.
+# - Actions are expressed as deltas so the agent proposes minimal increments, not absolute values.
+# - Min/max bounds apply after baseline + delta (e.g., baseline 1 + delta 1 must stay within [min, max]).
 #
 # How it is used:
 # - recommend.py reads this map to propose actions for the top bottleneck stages.

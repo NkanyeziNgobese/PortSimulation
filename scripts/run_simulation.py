@@ -21,6 +21,10 @@
 # - Demo mode uses synthetic arrivals (no external datasets)
 # - A fixed seed makes baseline vs after comparisons meaningful
 # - Everything is persisted as artifacts you can open and inspect
+#
+# CLI runner for OBSERVE and RE-RUN:
+# - Observe: run a baseline scenario (write kpis.csv, metadata.json, plots, run.log)
+# - Re-run: run an "after" scenario with overrides applied (same artifacts, comparable seed)
 # ====================================================================================================
 
 import argparse
@@ -55,6 +59,7 @@ from src.sim import apply_overrides, get_scenario, run_simulation, scenario_from
 # ----------------------------------------------------------------------------------------------------
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run a deterministic demo simulation.")
+    # --scenario: choose a scenario template (baseline or improved)
     parser.add_argument("--scenario", choices=["baseline", "improved"], required=True)
     # Teaching note (seed + determinism):
     # - Simulations use randomness (arrivals, service times, dwell times, routing choices).
@@ -65,9 +70,13 @@ def parse_args() -> argparse.Namespace:
     #   in a different order (for event-driven sims, capacity changes can change event ordering).
     # - Even with that nuance, fixing the seed makes comparisons far fairer and lets reviewers reproduce each run.
     parser.add_argument("--seed", type=int, required=True)
+    # --demo: lightweight mode; non-demo CLI runs are out of scope for reviewers
     parser.add_argument("--demo", action="store_true", help="Run the lightweight demo simulation.")
+    # --out: where artifacts are written (kpis.csv, metadata.json, plots, run.log)
     parser.add_argument("--out", required=True, help="Output directory path.")
+    # --config: optional full base config JSON (defines the whole scenario)
     parser.add_argument("--config", help="Optional JSON base config path.")
+    # --override: optional overrides JSON (a small patch applied safely to the base config)
     parser.add_argument("--override", help="Optional JSON overrides path.")
     return parser.parse_args()
 
@@ -134,6 +143,9 @@ def _load_json(path: Path) -> dict:
 # that can be merged safely, while the simulation core consumes a typed `ScenarioConfig`.
 # ----------------------------------------------------------------------------------------------------
 def _build_config_dict(args: argparse.Namespace) -> dict:
+    # Config layering (left to right):
+    # scenario defaults -> optional config.json -> optional overrides.json -> final config_dict
+    # Overrides are validated via apply_overrides (allowlist + type checks) for governance.
     # Base config comes either from a JSON file (explicit) or from a curated demo scenario (default).
     if args.config:
         base_config = _load_json(Path(args.config))
@@ -162,7 +174,14 @@ def run_demo(config_dict: dict, seed: int, out_dir: Path) -> dict:
     # Convert dict -> ScenarioConfig (schema guarantee + convenient attribute access in the core).
     config = scenario_from_dict(config_dict)
 
+    # Artifacts produced by this CLI run:
+    # - kpis.csv (row-level outputs)
+    # - metadata.json (config + seed + git_commit for reproducibility)
+    # - plots/*.png (quick visuals)
+    # - run.log (trace log)
     # Create output folders for this run (plots/ plus a stable set of file artifacts).
+    # Failure mode (Observe/Re-run): if the output path is not writable, mkdir will raise and the run aborts.
+    # Caller should report the path error and stop (no partial artifacts are trusted).
     plots_dir = out_dir / "plots"
     out_dir.mkdir(parents=True, exist_ok=True)
     plots_dir.mkdir(parents=True, exist_ok=True)
@@ -244,6 +263,7 @@ def run_demo(config_dict: dict, seed: int, out_dir: Path) -> dict:
     # - Recording `seed` lets us replay the exact PRNG stream for this specific config.
     # - Recording `git_commit` tells us exactly which code produced these KPIs.
     # - For A/B comparisons, a fixed seed improves fairness even though per-entity samples may diverge if event ordering changes.
+    # Failure mode (Observe/Re-run): if metadata.json cannot be written, treat the run as non-auditable and stop.
     metadata = {
         "scenario_name": config.name,
         "scenario_description": config.description,
@@ -298,6 +318,7 @@ def run_demo(config_dict: dict, seed: int, out_dir: Path) -> dict:
 # ----------------------------------------------------------------------------------------------------
 def main() -> int:
     args = parse_args()
+    # Scope boundary for reviewers: only demo CLI runs are supported in this repo workflow.
     if not args.demo:
         print("Non-demo CLI runs are not implemented. Use --demo or the notebook.")
         return 2

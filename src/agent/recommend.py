@@ -68,6 +68,12 @@ def recommend(
     max_total_delta: int = MAX_TOTAL_DELTA_DEFAULT,
     confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
 ) -> Dict[str, object]:
+    # Teaching block (delta + one-iteration guardrails):
+    # - delta = change from baseline (usually +1 for resource counts).
+    #   Example: delta=+1 on num_loaders means increase loaders by 1.
+    # - Why deltas: small, interpretable increments; avoids rewriting full configs; safe patching in Apply.
+    # - max_total_delta is the total "budget" across all applied deltas (prevents compounding changes).
+    # - One iteration only: keeps attribution clean and results auditable for a demo loop.
     # Policy default: use the built-in stage->action mapping unless the caller injects a custom policy.
     if action_map is None:
         action_map = ACTION_MAP
@@ -83,6 +89,8 @@ def recommend(
 
     # Confidence gate: below threshold => do not recommend changes (upstream will typically "no-apply").
     if confidence < confidence_threshold:
+        # Failure mode (Decide / governance): low confidence -> recommend-only.
+        # We do NOT propose auto-apply actions when evidence is incomplete.
         notes.append("Confidence below threshold; collect more metrics or run demo outputs.")
     else:
         # Guardrail enforcement inside the recommendation step:

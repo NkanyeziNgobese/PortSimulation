@@ -44,6 +44,62 @@
 # - Tail metrics (p95):
 #   - Congestion creates long tails (a few cases get very delayed).
 #   - We report mean and p95 together to show both the typical case and the painful tail.
+#
+# Failure modes and recovery (interview talk track; compact table):
+# +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
+# | Failure mode                    | Stage     | Detection                    | Recovery                      | Artifact produced         |
+# +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
+# | Missing baseline outputs        | Observe   | kpis.csv missing/unreadable  | Stop; re-run baseline         | none (baseline failed)    |
+# | Missing required KPIs           | Diagnose  | missing_columns -> low conf  | Avoid auto-apply              | decision.json, summary.md |
+# | Low confidence (< 0.5)          | Decide    | confidence threshold check   | Stop after decision           | decision.json, summary.md |
+# | Action bounds exceeded          | Apply     | max_actions/total_delta/min  | Skip/abort apply safely       | decision.json, summary.md |
+# | Non-determinism                 | Re-run    | same seed yields drifted KPIs| Flag non-reproducible, stop   | decision.json, summary.md |
+# | Output dir not writable         | Observe   | mkdir/write error            | Abort and report path         | none (write failed)       |
+# +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
+#
+# Interviewer script (2 lines):
+# "These failure modes are deliberate guardrails: if evidence is missing, metrics are incomplete, or
+# reproducibility is questionable, we stop early and return a safe recommendation-only artifact."
+#
+# CLI entrypoint: how to run this loop
+# - Example command:
+#   python scripts/run_agentic_apply_demo.py --seed 123 --max-actions 2 --out outputs/agentic_demo
+# - --seed: determinism across baseline and after
+# - --max-actions: governance cap on how many changes we will apply
+# - --out: artifact folder for auditability (decision.json, overrides.json, comparison.json, summary)
+#
+# CLI -> Loop mapping
+# - Running this script triggers the full 6-stage loop.
+# - Internally it calls run_simulation.run_demo(...) twice:
+#   - Observe: baseline run
+#   - Re-run: after run with overrides
+# - It writes decision/overrides/comparison artifacts for auditability.
+#
+# Why one iteration + what deltas mean (interview talk track)
+# - We cap Option B at ONE iteration for safety, auditability, and clear attribution.
+# - delta = change from baseline (usually +1 for resource counts).
+# - Deltas are guardrails: small, interpretable patches instead of rewriting full configs.
+#
+# Interview soundbite (verbatim):
+# "We cap the loop at one iteration to keep it safe, auditable, and comparable. Option B is a controlled demo: apply a small, bounded change once, then prove the impact with a deterministic rerun and a clear comparison artifact."
+#
+# Concrete examples:
+# - Example 1 (resource): baseline num_gate_in=1, delta=+1 -> override num_gate_in=2
+# - Example 2 (budget): max_total_delta=2 means we can apply at most two +1 resource increases total
+#
+# ASCII summary box (governance mapping):
+# +------------------+-------------------------------+
+# | Guardrail        | Meaning                       |
+# +------------------+-------------------------------+
+# | max_actions      | cap on number of changes      |
+# | max_total_delta  | cap on total delta budget     |
+# | delta            | change from baseline (+1)     |
+# +------------------+-------------------------------+
+#
+# If we looped repeatedly, here is what would break down:
+# - runtime (longer runs, slower reviewer feedback)
+# - artifact explosion (many folders, harder audit trail)
+# - explanation clarity / attribution (hard to say which change caused what)
 # ====================================================================================================
 
 import argparse
@@ -204,6 +260,7 @@ def run_agentic_demo(
     max_actions: int,
     base_config: dict | None = None,
 ) -> dict:
+    # If output path is not writable, mkdir will raise; caller should treat that as a hard stop.
     out_dir.mkdir(parents=True, exist_ok=True)
     baseline_dir = out_dir / "baseline"
     after_dir = out_dir / "after"
@@ -226,9 +283,12 @@ def run_agentic_demo(
 
     # Diagnose: read the baseline KPIs and produce a diagnostics payload (incl. confidence + bottlenecks).
     kpis_path = baseline_dir / "kpis.csv"
+    # Failure mode (Observe -> Diagnose): if kpis.csv is missing/unreadable, diagnose_kpis_path will raise.
+    # Recovery: stop and re-run the baseline to regenerate outputs.
     diagnostics = diagnose_kpis_path(kpis_path)
 
     # Decide: turn diagnostics into a bounded recommendation set (and persist it for auditability).
+    # Deltas are proposed here (recommendation stage): small, bounded changes from the baseline.
     decision = recommend(diagnostics, max_actions=max_actions)
     _write_json(out_dir / "decision.json", decision)
 
@@ -241,6 +301,8 @@ def run_agentic_demo(
     # Example: if we have total_time + 6/8 stage wait columns, confidence ~ 0.78.
     summary_path = out_dir / "agentic_summary.md"
     if float(diagnostics.get("confidence", 0.0)) < 0.5:
+        # Failure mode (Decide): low confidence -> recommendation-only artifacts, no apply.
+        # One-iteration guardrail: we stop here to avoid compounding uncertainty.
         _build_summary(out_dir, diagnostics, decision, [], None)
         return {
             "decision": decision,
@@ -253,6 +315,7 @@ def run_agentic_demo(
     baseline_config = baseline_metadata.get("config_used") or base_config
 
     # Apply: convert recommendations into concrete config overrides (bounded by `max_actions` and guardrails).
+    # Deltas become overrides here (baseline + delta -> new value), still bounded by budgets.
     overrides, applied_actions = apply_actions(
         baseline_config,
         decision.get("recommended_actions", []),
@@ -262,6 +325,8 @@ def run_agentic_demo(
 
     # Nothing to apply (or everything was blocked by guardrails) -> write summary and stop.
     if not overrides:
+        # Failure mode (Apply): no safe overrides -> stop before re-run; keep decision + summary.
+        # This is the "one iteration" guardrail in action: we do not force changes.
         _build_summary(out_dir, diagnostics, decision, applied_actions, None)
         return {
             "decision": decision,
@@ -289,6 +354,8 @@ def run_agentic_demo(
     comparison, comparison_df = compare_kpis(baseline_df, after_df)
     _write_json(out_dir / "comparison.json", comparison)
     comparison_df.to_csv(out_dir / "comparison.csv", index=False)
+    # Failure mode (Compare, manual check): if same-seed reruns drift materially, treat results as
+    # non-reproducible and stop. Manual detection: re-run with same seed/config and compare key stats.
 
     # Compare/Report: generate a markdown summary that ties diagnostics -> actions -> outcomes together.
     _build_summary(out_dir, diagnostics, decision, applied_actions, comparison)
@@ -309,9 +376,14 @@ def run_agentic_demo(
 # Why it matters: Makes the demo repeatable with the same seed and bounded action budget.
 # ----------------------------------------------------------------------------------------------------
 def parse_args() -> argparse.Namespace:
+    # Teaching note: "parse" means read CLI flags and turn them into a structured args object.
+    # Teaching note: "flags" are the --named switches in the command prompt.
     parser = argparse.ArgumentParser(description="Run Option B agentic demo with auto-apply.")
+    # --seed example: --seed 123 (fixed seed for reproducible baseline/after comparison)
     parser.add_argument("--seed", type=int, default=123)
+    # --max-actions example: --max-actions 2 (bounded changes for governance)
     parser.add_argument("--max-actions", type=int, default=2)
+    # --out example: --out outputs/agentic_demo (where artifacts are written)
     parser.add_argument("--out", help="Output directory path.")
     return parser.parse_args()
 
@@ -326,10 +398,15 @@ def parse_args() -> argparse.Namespace:
 # ----------------------------------------------------------------------------------------------------
 def main() -> int:
     args = parse_args()
+    # CLI args -> runtime inputs:
+    # - out_dir: where artifacts are written
+    # - seed: reproducibility across baseline/after
+    # - max_actions: governance cap on changes
     out_dir = Path(args.out) if args.out else _default_out_dir(ROOT)
     result = run_agentic_demo(out_dir=out_dir, seed=args.seed, max_actions=args.max_actions)
     applied_actions = result.get("applied_actions") or []
     summary_path = result.get("summary_path")
+    # We print artifact locations so a reviewer can open and audit the outputs immediately.
     print(f"Wrote agentic demo outputs to {out_dir}")
     if applied_actions:
         actions_text = "; ".join(

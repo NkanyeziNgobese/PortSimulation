@@ -11,6 +11,9 @@ def apply_actions(
     max_actions: int = MAX_ACTIONS_DEFAULT,
     max_total_delta: int = MAX_TOTAL_DELTA_DEFAULT,
 ) -> Tuple[Dict[str, object], List[dict]]:
+    # Failure mode (Apply / governance):
+    # - If action bounds are exceeded (max_actions, max_total_delta, per-param min/max), we skip or abort.
+    # - The goal is safety: prefer "no apply" over forcing unsafe changes.
     if not recommended_actions:
         return {}, []
 
@@ -18,8 +21,12 @@ def apply_actions(
     applied: List[dict] = []
     total_delta = 0
 
+    # Core idea: apply a small delta to the baseline value to produce overrides.json.
+    # - baseline + delta -> new_value (e.g., num_gate_in 1 + 1 -> 2)
+    # - max_actions caps the number of changes; max_total_delta caps the total change budget
     for action in recommended_actions:
         if len(applied) >= max_actions:
+            # Bound on number of actions: stop adding more.
             break
 
         delta = int(action.get("delta", 0))
@@ -28,6 +35,7 @@ def apply_actions(
         if delta > 1:
             raise ValueError("Action delta must be +1 per guardrails.")
         if total_delta + delta > max_total_delta:
+            # Bound on total change magnitude: stop before exceeding.
             break
 
         param = action.get("param")

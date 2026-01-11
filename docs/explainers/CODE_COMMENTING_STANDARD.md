@@ -6,22 +6,24 @@ Comments should be structural and stable. Narrative framing belongs in docs.
 ## Required comment sections (for key scripts/modules)
 
 1) Top-of-file: "INTERVIEW WALKTHROUGH (Where this fits)"
+
 - Purpose (1-2 lines)
 - Where it fits in the system/flow (callers, dependencies, artifacts)
 - Inputs / Outputs (bullets)
 - Determinism note (ONLY if relevant): seed + determinism + why same seed matters + RNG draw-order nuance
 
-2) Per-function teaching blocks
+1) Per-function teaching blocks
+
 - What the function does (simple)
 - Why it exists in the flow
 - Inputs / Outputs
 - Key edge cases / failure modes (only if real)
 
-3) Bottom-of-file: "CLOSING NOTE"
+1) Bottom-of-file: "CLOSING NOTE"
+
 - Summary (what the file achieves)
 - How to verify (short, numbered)
 - Next steps / extension points
-
 
 ## Good example (short snippet)
 
@@ -46,10 +48,10 @@ def run_demo(...):
     ...
 ```
 
-
 ## Seed + determinism guidance (include the nuance)
 
 Use this wording (keep it short and ASCII-only):
+
 - The simulation uses pseudo-random sampling (arrivals, dwell times, service times).
 - `seed` initializes the pseudo-random number generator (PRNG).
 - Determinism: same code + same config + same seed -> reproducible outputs.
@@ -61,14 +63,15 @@ Use this wording (keep it short and ASCII-only):
 ## Tail metrics / percentiles guidance (p90/p95)
 
 Use this wording (short, teachable):
+
 - p90 is the value X where 90% of cases are <= X.
 - p95 is the value X where 95% of cases are <= X (only the slowest 5% are above it).
 - Congestion creates long tails, so mean alone can hide the worst-case user experience.
 - Show mean + p95 together: typical vs tail pain.
 
 Tiny example you can use in comments:
-- "If 95% finish under 60 min but 5% take 180+ min, the mean can look fine while p95 reveals the tail."
 
+- "If 95% finish under 60 min but 5% take 180+ min, the mean can look fine while p95 reveals the tail."
 
 ## Agent Skills checklist (VS Code)
 

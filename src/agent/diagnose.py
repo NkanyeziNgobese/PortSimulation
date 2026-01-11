@@ -163,6 +163,7 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
     # Teaching note (governance):
     # - We include `missing_columns` in the output so reviewers can see what evidence was available.
     # - Missing required columns can degrade confidence (and upstream can choose "no-apply").
+    # - This is how Diagnose signals "missing required KPIs" to Decide/Apply.
 
     # Summary stats on overall time-in-system:
     # - mean_total_time is the average experience
@@ -229,6 +230,7 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
     #   total_time + the stage wait columns.
     # - Confidence is forced to 0.0 when the input is unusable (no rows, or missing total_time).
     # - Missing stage columns degrades confidence because we cannot quantify some bottlenecks.
+    # - Low confidence is a governance signal: Decide should avoid auto-apply and stop after decision.
     # Example: if total_time exists and 6 of 8 stage columns exist, confidence ~ (1+6)/(1+8) = 7/9 ~ 0.78.
     if row_count == 0 or "total_time" not in df.columns:
         confidence = 0.0

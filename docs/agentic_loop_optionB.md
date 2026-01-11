@@ -12,6 +12,22 @@ Option B runs a single, bounded intervention loop on the demo stack
 5) Re-run: run the demo again with the same seed.
 6) Compare: compute mean/median/p90/p95 deltas for key KPIs.
 
+## CLI walkthrough (short)
+
+1) Run a baseline demo (Observe only):
+   - python scripts/run_simulation.py --demo --scenario baseline --seed 123 --out outputs/baseline_demo
+2) Run the full Option B loop (Observe -> Diagnose -> Decide -> Apply -> Re-run -> Compare):
+   - python scripts/run_agentic_apply_demo.py --seed 123 --max-actions 2 --out outputs/agentic_demo
+3) Inspect artifacts in the output folder (kpis.csv, metadata.json, decision.json, overrides.json, comparison.json, agentic_summary.md).
+
+## Why one iteration (reviewer-friendly bound)
+
+- Long runtimes (reviewers need fast verification)
+- Messy artifacts (multiple runs create many folders and harder audit trails)
+- Confusing narrative (harder attribution: which action caused which improvement?)
+
+For the demo, one iteration keeps the loop safe, auditable, and comparable.
+
 ## Determinism and fairness
 
 - The simulation uses pseudo-random sampling (arrivals, dwell times, service times).
