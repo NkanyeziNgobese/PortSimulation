@@ -99,6 +99,10 @@ def recommend(
         # - max_actions: cap the number of actions returned
         seen_params = set()
         total_delta = 0
+        # Selection order note:
+        # - We iterate stages in ranked order and take actions greedily until max_actions is hit.
+        # - There is no per-stage cap, so multiple actions can come from the top bottleneck if available.
+        # - If the top stage cannot supply enough eligible actions, we spill to the next stages.
         for bottleneck in top_bottlenecks:
             stage = bottleneck.get("stage")
             actions = action_map.get(stage, [])
@@ -106,12 +110,16 @@ def recommend(
                 notes.append(f"No safe action mapped for stage: {stage}.")
                 continue
             for action in actions:
+                if len(recommended_actions) >= max_actions:
+                    break
                 param = action.get("param")
                 delta = int(action.get("delta", 0))
                 if not param or param in seen_params:
                     continue
                 if total_delta + delta > max_total_delta:
-                    continue
+                    # Failure mode (Decide / governance): total delta budget exhausted.
+                    notes.append("Max total delta budget exhausted; cannot recommend more actions.")
+                    break
                 # Build a recommendation record (the Apply step will later translate this into overrides).
                 recommended_actions.append(
                     {
@@ -153,7 +161,7 @@ def recommend(
 
 
 # ----------------------------------------------------------------------------------------------------
-# Closing notes (for interviews / demos)
+# Closing notes 
 #
 # What this module proves:
 # - You can turn diagnostics into a bounded, auditable decision under uncertainty (confidence gate).

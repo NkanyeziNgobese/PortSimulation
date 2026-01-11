@@ -26,7 +26,7 @@ from .scenarios import ScenarioConfig
 # Purpose (simple): Initialize RNG streams for a reproducible simulation run.
 # Why it exists in the flow: Observe/Re-run must be repeatable per (config, seed).
 # ----------------------------------------------------------------------------------------------------
-# Teaching note (seed + determinism):
+# Note (seed + determinism):
 # - The simulation uses randomness for arrivals and sampled times (dwell, service, routing choices).
 # - A seed initializes the pseudo-random number generator (PRNG), making those "random" draws repeatable.
 # - We seed both Python's `random` and NumPy's RNG so a run can be reproduced end-to-end.
@@ -584,7 +584,7 @@ def truck_arrival_generator(
         truck_id += 1
 
 
-# Teaching map (run_simulation)
+# Demo map (run_simulation)
 # 1) set_seed(seed) -> deterministic RNG stream for this run
 # 2) create SimPy env + resources (cranes, scanners, loaders, gates, yard)
 # 3) start generators (ship arrivals, export arrivals, truck arrivals)
