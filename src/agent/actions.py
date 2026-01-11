@@ -61,6 +61,55 @@ DEFAULT_ACTION_BOUNDS = {
     "max": 10,
 }
 
+def _increase_param_action(param: str, action_name: str, rationale: str) -> dict[str, int | str]:
+    return {
+        "action": action_name,
+        "param": param,
+        "delta": 1,
+        "rationale": rationale,
+        **DEFAULT_ACTION_BOUNDS,
+    }
+
+
+def _increase_yard_equipment_action(rationale: str) -> dict[str, int | str]:
+    return _increase_param_action(
+        "yard_equipment_capacity",
+        "INCREASE_YARD_EQUIPMENT",
+        rationale,
+    )
+
+
+def _increase_gate_out_action(rationale: str) -> dict[str, int | str]:
+    return _increase_param_action(
+        "num_gate_out",
+        "INCREASE_GATE_OUT",
+        rationale,
+    )
+
+
+def _increase_gate_in_action(rationale: str) -> dict[str, int | str]:
+    return _increase_param_action(
+        "num_gate_in",
+        "INCREASE_GATE_IN",
+        rationale,
+    )
+
+
+def _increase_scanners_action(rationale: str) -> dict[str, int | str]:
+    return _increase_param_action(
+        "num_scanners",
+        "INCREASE_SCANNERS",
+        rationale,
+    )
+
+
+def _increase_loaders_action(rationale: str) -> dict[str, int | str]:
+    return _increase_param_action(
+        "num_loaders",
+        "INCREASE_LOADERS",
+        rationale,
+    )
+
 # ACTION_MAP:
 # - Keys are stage wait column names produced by Diagnose (see src/agent/diagnose.py).
 # - Values are lists of safe actions we know how to justify and validate.
@@ -76,68 +125,40 @@ DEFAULT_ACTION_BOUNDS = {
 # - This means "no safe intervention encoded yet" rather than guessing.
 ACTION_MAP = {
     "scan_wait": [
-        {
-            "action": "INCREASE_SCANNERS",
-            "param": "num_scanners",
-            "delta": 1,
-            "rationale": "Increase scanner capacity to reduce scan queue waits.",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_scanners_action(
+            "Increase scanner capacity to reduce scan queue waits.",
+        )
     ],
     "yard_to_scan_wait": [
-        {
-            "action": "INCREASE_YARD_EQUIPMENT",
-            "param": "yard_equipment_capacity",
-            "delta": 1,
-            "rationale": "Increase yard equipment capacity to reduce yard-to-scan waits.",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_yard_equipment_action(
+            "Increase yard equipment capacity to reduce yard-to-scan waits.",
+        )
     ],
     "yard_to_truck_wait": [
-        {
-            "action": "INCREASE_YARD_EQUIPMENT",
-            "param": "yard_equipment_capacity",
-            "delta": 1,
-            "rationale": "Increase yard equipment capacity to reduce yard-to-truck waits.",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_yard_equipment_action(
+            "Increase yard equipment capacity to reduce yard-to-truck waits.",
+        )
     ],
     "loading_wait": [
-        {
-            "action": "INCREASE_LOADERS",
-            "param": "num_loaders",
-            "delta": 1,
-            "rationale": "Increase loader capacity to reduce loading queue waits.",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_loaders_action(
+            "Increase loader capacity to reduce loading queue waits.",
+        )
     ],
     "gate_wait": [
-        {
-            "action": "INCREASE_GATE_OUT",
-            "param": "num_gate_out",
-            "delta": 1,
-            "rationale": "Increase gate-out capacity to reduce exit queue waits.",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_gate_out_action(
+            "Increase gate-out capacity to reduce exit queue waits.",
+        )
     ],
     "pre_pickup_wait": [],
     "ready_to_pickup_wait": [
-        {
-            "action": "INCREASE_GATE_IN",
-            "param": "num_gate_in",
-            "delta": 1,
-            "rationale": "Increase gate-in capacity to reduce pickup delays (proxy).",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_gate_in_action(
+            "Increase gate-in capacity to reduce pickup delays (proxy).",
+        )
     ],
     "yard_equipment_wait": [
-        {
-            "action": "INCREASE_YARD_EQUIPMENT",
-            "param": "yard_equipment_capacity",
-            "delta": 1,
-            "rationale": "Increase yard equipment capacity to reduce yard equipment waits.",
-            **DEFAULT_ACTION_BOUNDS,
-        }
+        _increase_yard_equipment_action(
+            "Increase yard equipment capacity to reduce yard equipment waits.",
+        )
     ],
 }
 
