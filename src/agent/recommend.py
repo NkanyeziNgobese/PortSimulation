@@ -83,6 +83,8 @@ def recommend(
 
     # Confidence gate: below threshold => do not recommend changes (upstream will typically "no-apply").
     if confidence < confidence_threshold:
+        # Failure mode (Decide / governance): low confidence -> recommend-only.
+        # We do NOT propose auto-apply actions when evidence is incomplete.
         notes.append("Confidence below threshold; collect more metrics or run demo outputs.")
     else:
         # Guardrail enforcement inside the recommendation step:

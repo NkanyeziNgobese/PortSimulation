@@ -11,6 +11,9 @@ def apply_actions(
     max_actions: int = MAX_ACTIONS_DEFAULT,
     max_total_delta: int = MAX_TOTAL_DELTA_DEFAULT,
 ) -> Tuple[Dict[str, object], List[dict]]:
+    # Failure mode (Apply / governance):
+    # - If action bounds are exceeded (max_actions, max_total_delta, per-param min/max), we skip or abort.
+    # - The goal is safety: prefer "no apply" over forcing unsafe changes.
     if not recommended_actions:
         return {}, []
 
@@ -20,6 +23,7 @@ def apply_actions(
 
     for action in recommended_actions:
         if len(applied) >= max_actions:
+            # Bound on number of actions: stop adding more.
             break
 
         delta = int(action.get("delta", 0))
@@ -28,6 +32,7 @@ def apply_actions(
         if delta > 1:
             raise ValueError("Action delta must be +1 per guardrails.")
         if total_delta + delta > max_total_delta:
+            # Bound on total change magnitude: stop before exceeding.
             break
 
         param = action.get("param")

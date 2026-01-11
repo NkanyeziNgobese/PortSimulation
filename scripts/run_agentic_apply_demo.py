@@ -44,6 +44,22 @@
 # - Tail metrics (p95):
 #   - Congestion creates long tails (a few cases get very delayed).
 #   - We report mean and p95 together to show both the typical case and the painful tail.
+#
+# Failure modes and recovery (interview talk track; compact table):
+# +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
+# | Failure mode                    | Stage     | Detection                    | Recovery                      | Artifact produced         |
+# +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
+# | Missing baseline outputs        | Observe   | kpis.csv missing/unreadable  | Stop; re-run baseline         | none (baseline failed)    |
+# | Missing required KPIs           | Diagnose  | missing_columns -> low conf  | Avoid auto-apply              | decision.json, summary.md |
+# | Low confidence (< 0.5)          | Decide    | confidence threshold check   | Stop after decision           | decision.json, summary.md |
+# | Action bounds exceeded          | Apply     | max_actions/total_delta/min  | Skip/abort apply safely       | decision.json, summary.md |
+# | Non-determinism                 | Re-run    | same seed yields drifted KPIs| Flag non-reproducible, stop   | decision.json, summary.md |
+# | Output dir not writable         | Observe   | mkdir/write error            | Abort and report path         | none (write failed)       |
+# +---------------------------------+-----------+------------------------------+-------------------------------+---------------------------+
+#
+# Interviewer script (2 lines):
+# "These failure modes are deliberate guardrails: if evidence is missing, metrics are incomplete, or
+# reproducibility is questionable, we stop early and return a safe recommendation-only artifact."
 # ====================================================================================================
 
 import argparse
@@ -204,6 +220,7 @@ def run_agentic_demo(
     max_actions: int,
     base_config: dict | None = None,
 ) -> dict:
+    # If output path is not writable, mkdir will raise; caller should treat that as a hard stop.
     out_dir.mkdir(parents=True, exist_ok=True)
     baseline_dir = out_dir / "baseline"
     after_dir = out_dir / "after"
@@ -226,6 +243,8 @@ def run_agentic_demo(
 
     # Diagnose: read the baseline KPIs and produce a diagnostics payload (incl. confidence + bottlenecks).
     kpis_path = baseline_dir / "kpis.csv"
+    # Failure mode (Observe -> Diagnose): if kpis.csv is missing/unreadable, diagnose_kpis_path will raise.
+    # Recovery: stop and re-run the baseline to regenerate outputs.
     diagnostics = diagnose_kpis_path(kpis_path)
 
     # Decide: turn diagnostics into a bounded recommendation set (and persist it for auditability).
@@ -241,6 +260,7 @@ def run_agentic_demo(
     # Example: if we have total_time + 6/8 stage wait columns, confidence ~ 0.78.
     summary_path = out_dir / "agentic_summary.md"
     if float(diagnostics.get("confidence", 0.0)) < 0.5:
+        # Failure mode (Decide): low confidence -> recommendation-only artifacts, no apply.
         _build_summary(out_dir, diagnostics, decision, [], None)
         return {
             "decision": decision,
@@ -262,6 +282,7 @@ def run_agentic_demo(
 
     # Nothing to apply (or everything was blocked by guardrails) -> write summary and stop.
     if not overrides:
+        # Failure mode (Apply): no safe overrides -> stop before re-run; keep decision + summary.
         _build_summary(out_dir, diagnostics, decision, applied_actions, None)
         return {
             "decision": decision,
@@ -289,6 +310,8 @@ def run_agentic_demo(
     comparison, comparison_df = compare_kpis(baseline_df, after_df)
     _write_json(out_dir / "comparison.json", comparison)
     comparison_df.to_csv(out_dir / "comparison.csv", index=False)
+    # Failure mode (Compare, manual check): if same-seed reruns drift materially, treat results as
+    # non-reproducible and stop. Manual detection: re-run with same seed/config and compare key stats.
 
     # Compare/Report: generate a markdown summary that ties diagnostics -> actions -> outcomes together.
     _build_summary(out_dir, diagnostics, decision, applied_actions, comparison)

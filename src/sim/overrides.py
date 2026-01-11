@@ -100,6 +100,9 @@ def apply_overrides(config: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[s
     if not overrides:
         return dict(config)
 
+    # Failure mode (Apply / safety gate):
+    # - Unknown keys, wrong types, or invalid resources trigger a hard stop.
+    # - This prevents unsafe parameter injection and preserves model sanity.
     # Reject unknown keys early (prevents typos and hidden knobs).
     unknown = [key for key in overrides if key not in ALLOWED_OVERRIDE_KEYS]
     if unknown:

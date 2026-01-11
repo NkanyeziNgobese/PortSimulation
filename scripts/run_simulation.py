@@ -163,6 +163,8 @@ def run_demo(config_dict: dict, seed: int, out_dir: Path) -> dict:
     config = scenario_from_dict(config_dict)
 
     # Create output folders for this run (plots/ plus a stable set of file artifacts).
+    # Failure mode (Observe/Re-run): if the output path is not writable, mkdir will raise and the run aborts.
+    # Caller should report the path error and stop (no partial artifacts are trusted).
     plots_dir = out_dir / "plots"
     out_dir.mkdir(parents=True, exist_ok=True)
     plots_dir.mkdir(parents=True, exist_ok=True)
@@ -244,6 +246,7 @@ def run_demo(config_dict: dict, seed: int, out_dir: Path) -> dict:
     # - Recording `seed` lets us replay the exact PRNG stream for this specific config.
     # - Recording `git_commit` tells us exactly which code produced these KPIs.
     # - For A/B comparisons, a fixed seed improves fairness even though per-entity samples may diverge if event ordering changes.
+    # Failure mode (Observe/Re-run): if metadata.json cannot be written, treat the run as non-auditable and stop.
     metadata = {
         "scenario_name": config.name,
         "scenario_description": config.description,
