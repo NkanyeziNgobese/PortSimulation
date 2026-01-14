@@ -9,6 +9,7 @@
 # How it is referenced in the main loop (indirectly):
 # - scripts/run_agentic_apply_demo.py calls recommend(...) in src/agent/recommend.py
 # - recommend.py imports this module and reads ACTION_MAP + guardrail constants
+# - This module is not called directly by the orchestrator; it is used indirectly via recommend().
 #
 # How it relates to Apply/validation:
 # - scripts/run_agentic_apply_demo.py calls apply_actions(...) in src/agent/apply.py
@@ -61,6 +62,15 @@ DEFAULT_ACTION_BOUNDS = {
     "max": 10,
 }
 
+# ----------------------------------------------------------------------------------------------------
+# _increase_param_action
+# Purpose (simple): Build a +1 delta action dict for a specific parameter.
+# Loop stage(s): Decide (action mapping)
+# Inputs: `param`, `action_name`, `rationale`
+# Outputs: dict with action, param, delta=1, rationale, min, max
+# Why it exists: Keeps ACTION_MAP entries consistent and avoids duplication.
+# Example input/output: ("num_gate_in","INCREASE_GATE_IN","Reduce gate waits") -> {"param":"num_gate_in","delta":1,...}
+# ----------------------------------------------------------------------------------------------------
 def _increase_param_action(param: str, action_name: str, rationale: str) -> dict[str, int | str]:
     return {
         "action": action_name,
@@ -70,7 +80,15 @@ def _increase_param_action(param: str, action_name: str, rationale: str) -> dict
         **DEFAULT_ACTION_BOUNDS,
     }
 
-
+# ----------------------------------------------------------------------------------------------------
+# _increase_yard_equipment_action
+# Purpose (simple): Convenience wrapper for yard equipment capacity increases.
+# Loop stage(s): Decide (action mapping)
+# Inputs: `rationale` string
+# Outputs: dict action for yard_equipment_capacity with delta=+1
+# Why it exists: Makes ACTION_MAP entries more readable.
+# Example input/output: "Reduce yard waits" -> {"param":"yard_equipment_capacity","delta":1,...}
+# ----------------------------------------------------------------------------------------------------
 def _increase_yard_equipment_action(rationale: str) -> dict[str, int | str]:
     return _increase_param_action(
         "yard_equipment_capacity",
@@ -78,7 +96,15 @@ def _increase_yard_equipment_action(rationale: str) -> dict[str, int | str]:
         rationale,
     )
 
-
+# ----------------------------------------------------------------------------------------------------
+# _increase_gate_out_action
+# Purpose (simple): Convenience wrapper for gate-out capacity increases.
+# Loop stage(s): Decide (action mapping)
+# Inputs: `rationale` string
+# Outputs: dict action for num_gate_out with delta=+1
+# Why it exists: Keeps ACTION_MAP focused on stage intent instead of boilerplate.
+# Example input/output: "Reduce exit queues" -> {"param":"num_gate_out","delta":1,...}
+# ----------------------------------------------------------------------------------------------------
 def _increase_gate_out_action(rationale: str) -> dict[str, int | str]:
     return _increase_param_action(
         "num_gate_out",
@@ -86,7 +112,15 @@ def _increase_gate_out_action(rationale: str) -> dict[str, int | str]:
         rationale,
     )
 
-
+# ----------------------------------------------------------------------------------------------------
+# _increase_gate_in_action
+# Purpose (simple): Convenience wrapper for gate-in capacity increases.
+# Loop stage(s): Decide (action mapping)
+# Inputs: `rationale` string
+# Outputs: dict action for num_gate_in with delta=+1
+# Why it exists: Keeps ACTION_MAP concise and consistent.
+# Example input/output: "Reduce pickup delays" -> {"param":"num_gate_in","delta":1,...}
+# ----------------------------------------------------------------------------------------------------
 def _increase_gate_in_action(rationale: str) -> dict[str, int | str]:
     return _increase_param_action(
         "num_gate_in",
@@ -94,7 +128,15 @@ def _increase_gate_in_action(rationale: str) -> dict[str, int | str]:
         rationale,
     )
 
-
+# ----------------------------------------------------------------------------------------------------
+# _increase_scanners_action
+# Purpose (simple): Convenience wrapper for scanner capacity increases.
+# Loop stage(s): Decide (action mapping)
+# Inputs: `rationale` string
+# Outputs: dict action for num_scanners with delta=+1
+# Why it exists: Keeps ACTION_MAP entries readable.
+# Example input/output: "Reduce scan queues" -> {"param":"num_scanners","delta":1,...}
+# ----------------------------------------------------------------------------------------------------
 def _increase_scanners_action(rationale: str) -> dict[str, int | str]:
     return _increase_param_action(
         "num_scanners",
@@ -102,7 +144,15 @@ def _increase_scanners_action(rationale: str) -> dict[str, int | str]:
         rationale,
     )
 
-
+# ----------------------------------------------------------------------------------------------------
+# _increase_loaders_action
+# Purpose (simple): Convenience wrapper for loader capacity increases.
+# Loop stage(s): Decide (action mapping)
+# Inputs: `rationale` string
+# Outputs: dict action for num_loaders with delta=+1
+# Why it exists: Keeps ACTION_MAP concise and consistent.
+# Example input/output: "Reduce loading waits" -> {"param":"num_loaders","delta":1,...}
+# ----------------------------------------------------------------------------------------------------
 def _increase_loaders_action(rationale: str) -> dict[str, int | str]:
     return _increase_param_action(
         "num_loaders",
@@ -166,3 +216,10 @@ ACTION_MAP = {
 # Return to orchestrator note:
 # - Once recommend() produces decision.json using this policy, the orchestrator proceeds to APPLY,
 #   where overrides are validated and then the simulation is re-run for comparison.
+
+# ----------------------------------------------------------------------------------------------------
+# Closing summary
+#
+# This module defines the small, allowlisted action vocabulary for the Decide stage and enforces
+# that the orchestrator only sees safe, +1 delta actions indirectly via recommend().
+# ----------------------------------------------------------------------------------------------------
