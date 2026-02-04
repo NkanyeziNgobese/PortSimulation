@@ -77,6 +77,13 @@ Key Outputs/Artifacts (Option B demo):
 - Inspect `src/sim/` for the SimPy model and scenario config.
 - Run `pytest -q` and re-run the demo with a different seed.
 
+## Notebooks
+
+- Index: `notebooks/README.md`
+- Main model: `notebooks/main/durban_port_simulation.ipynb`
+- Math & Physics workbook: `notebooks/math_physics/port_sim_math_physics_workbook.ipynb`
+- Validation & sanity checks: `notebooks/math_physics/model_validation_sanity_checks.ipynb`
+
 ## System flow
 
 Named flow: Bounded Agentic Bottleneck Loop (Option B Demo) with 6 stages:
@@ -196,7 +203,7 @@ Agentic summary:
 
 ## Additional components (optional)
 
-- Notebook: `durban_port_simulation.ipynb` for the fuller model.
+- Notebook: `notebooks/main/durban_port_simulation.ipynb` for the fuller model.
 - Interactive UI: `simulation/interactive_port_congestion_simulator/`.
 - Data pipelines: `scripts/ingest/` for unit volume and KPI extraction.
 
