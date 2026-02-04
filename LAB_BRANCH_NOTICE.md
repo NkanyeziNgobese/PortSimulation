@@ -1,0 +1,1 @@
+This branch is a local-only lab branch for decision-grade agent experimentation and should not be pushed to origin or any remote.

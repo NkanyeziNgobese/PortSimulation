@@ -15,6 +15,10 @@
 # Governance idea:
 # - This module does NOT apply changes. It only recommends safe actions.
 # - Apply happens later (overrides built/applied by the orchestrator + `src/sim/overrides.py`).
+#
+# Indirect call chain (explicit):
+# - scripts/run_agentic_apply_demo.py calls recommend(...)
+# - recommend(...) uses actions.py indirectly via ACTION_MAP and guardrail constants
 # ====================================================================================================
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ DEFAULT_CONFIDENCE_THRESHOLD = 0.5
 # Inputs: `stage_rankings` list from Diagnose (each item may have contribution=None)
 # Outputs: filtered + sorted list (drops rows with missing contribution)
 # Interview explanation: "We focus on stages we can quantify, and rank by biggest share of delay."
+# Example input/output: [{"stage":"scan_wait","contribution":0.4}, ...] -> sorted list (scan_wait first)
 # ----------------------------------------------------------------------------------------------------
 def _sorted_bottlenecks(stage_rankings: List[dict]) -> List[dict]:
     return sorted(
@@ -61,6 +66,7 @@ def _sorted_bottlenecks(stage_rankings: List[dict]) -> List[dict]:
 # Outputs: decision dict (top_bottlenecks, recommended_actions, guardrails, confidence, optional notes)
 # Interview explanation: "This is constrained decision-making: only allowlisted knobs, capped actions,
 # and a confidence gate that can return 'no recommendation'."
+# Example input/output: diagnostics with top bottleneck "scan_wait" -> decision["recommended_actions"] includes num_scanners +1
 # ----------------------------------------------------------------------------------------------------
 def recommend(
     diagnostics: Dict[str, object],
@@ -171,7 +177,7 @@ def recommend(
 
 
 # ----------------------------------------------------------------------------------------------------
-# Closing notes 
+# Closing summary 
 #
 # What this module proves:
 # - You can turn diagnostics into a bounded, auditable decision under uncertainty (confidence gate).
@@ -180,6 +186,6 @@ def recommend(
 # - The stage->action mapping is small and conservative. It is an allowlist, not a full optimizer.
 #
 # Where the loop goes next:
-# - The orchestrator uses `recommended_actions` to build concrete config overrides in Apply, then re-runs
-#   the simulation and compares KPIs.
+# - The orchestrator writes decision.json, then runs bounded candidate evaluation (search.py) to select
+#   overrides before Apply, then re-runs and compares KPIs if approved.
 # ----------------------------------------------------------------------------------------------------

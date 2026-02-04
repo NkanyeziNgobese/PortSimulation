@@ -16,7 +16,7 @@
 5 key blockers for B:
 
 - No config override mechanism exists for the demo CLI; `src/sim/scenarios.py` hardcodes parameters and `improved` == `baseline`.
-- The notebook path has no explicit seeding (`rg` found no `random.seed` or `np.random.seed` in `durban_port_simulation.ipynb`).
+- The notebook path has no explicit seeding (`rg` found no `random.seed` or `np.random.seed` in `notebooks/main/durban_port_simulation.ipynb`).
 - The demo runner has no hook to apply parameter deltas; auto-apply would require new wiring.
 - No baseline-vs-after comparison artifact exists (only raw KPIs and plots).
 - Guardrails and allowed action bounds are not codified anywhere.
@@ -83,8 +83,8 @@ Actions below are verified in the demo stack (`src/sim`) unless noted.
 | `loading_time_*` | `src/sim/scenarios.py` | `src/sim/model.py` (loading duration) | Yes | -0 to -20% |
 | `gate_in_time_*` / `gate_out_time_*` | `src/sim/scenarios.py` | `src/sim/model.py` (gate durations) | Yes | -0 to -20% |
 | `ship_interarrival_mean_mins`, `export_interarrival_mean_mins`, `hourly_truck_teu_rate` | `src/sim/scenarios.py` | `src/sim/model.py` (arrival generators) | Yes (but changes demand) | Forbidden for auto-apply |
-| `USE_VESSEL_LAYER`, `ENABLE_ANCHORAGE_QUEUE`, `SHIFT_LENGTH_MINS` | `durban_port_simulation.ipynb` | notebook-only flow | Yes (not in CLI) | Not suitable for agentic loop |
-| `customs_*`, `rebook_*` | `durban_port_simulation.ipynb` | helper funcs present, not wired in main flow (per limitations) | No (for outputs/web) | Not suitable |
+| `USE_VESSEL_LAYER`, `ENABLE_ANCHORAGE_QUEUE`, `SHIFT_LENGTH_MINS` | `notebooks/main/durban_port_simulation.ipynb` | notebook-only flow | Yes (not in CLI) | Not suitable for agentic loop |
+| `customs_*`, `rebook_*` | `notebooks/main/durban_port_simulation.ipynb` | helper funcs present, not wired in main flow (per limitations) | No (for outputs/web) | Not suitable |
 
 ## 5) Option A Design Fit (Recommend-only)
 
@@ -153,7 +153,7 @@ Assessment:
 
 Key files inspected:
 
-- `durban_port_simulation.ipynb` (main model, parameters, metrics; no explicit seeding found)
+- `notebooks/main/durban_port_simulation.ipynb` (main model, parameters, metrics; no explicit seeding found)
 - `scripts/run_simulation.py` (demo CLI entrypoint)
 - `src/sim/model.py` (SimPy model, deterministic seeding for demo)
 - `src/sim/scenarios.py` (demo scenario config and parameters)
@@ -175,9 +175,9 @@ Commands executed:
 - `Get-Content -Path simulation\interactive_port_congestion_simulator\app.js`
 - `Get-Content -Path scripts\run_simulation.py`
 - `Get-Content -Path README.md`
-- `rg -n "customs|rebook" durban_port_simulation.ipynb`
-- `rg -n "USE_VESSEL_LAYER|SHIFT_LENGTH_MINS|ENABLE_ANCHORAGE_QUEUE" durban_port_simulation.ipynb`
-- `rg -n "random\.seed|np\.random\.seed" durban_port_simulation.ipynb`
+- `rg -n "customs|rebook" notebooks/main/durban_port_simulation.ipynb`
+- `rg -n "USE_VESSEL_LAYER|SHIFT_LENGTH_MINS|ENABLE_ANCHORAGE_QUEUE" notebooks/main/durban_port_simulation.ipynb`
+- `rg -n "random\.seed|np\.random\.seed" notebooks/main/durban_port_simulation.ipynb`
 - `python -` (read `outputs/web/*.json` schema and limitations)
 
 Errors encountered: none

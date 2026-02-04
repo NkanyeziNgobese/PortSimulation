@@ -213,15 +213,15 @@ def _demo_base() -> ScenarioConfig:
         # Dwell rules (guardrailed: treated as fixed distributions in the Option B demo).
         offset_after_discharge_mins=10.0,
         import_dwell_bands=[
-            (10, 30, 0.35),
-            (30, 60, 0.35),
-            (60, 120, 0.25),
-            (120, 180, 0.05),
+            (10, 30, 0.35),     # 35% of imported containers dwell between 10-30 mins
+            (30, 60, 0.35),     # 35% of imported containers dwell between 30-60 mins
+            (60, 120, 0.25),    # 25% of imported containers dwell between 60-120 mins
+            (120, 180, 0.05),   # 5% of imported containers dwell between 120-180 mins
         ],
         transship_dwell_bands=[
-            (5, 20, 0.5),
-            (20, 40, 0.3),
-            (40, 90, 0.2),
+            (5, 20, 0.5),       # 50% of transshipped containers dwell between 5-20 mins   
+            (20, 40, 0.3),      # 30% of transshipped containers dwell between 20-40 mins
+            (40, 90, 0.2),      # 20% of transshipped containers dwell between 40-90 mins
         ],
         export_dwell_min=20.0,
         export_dwell_max=120.0,

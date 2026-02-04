@@ -2,9 +2,9 @@
 
 ![Durban Port Congestion and Efficiency Optimization](docs/images/durban_port_congestion_and_efficiency_optimization.png)
 
-This project models container congestion at the Port of Durban using a SimPy discrete-event simulation and a bounded agentic loop (Option B demo). It diagnoses bottlenecks from KPIs and applies small, safe capacity tweaks, then re-runs and compares results. This is a student/analytical model only and is not an official Transnet model.
+This project models container congestion at the Port of Durban using a SimPy discrete-event simulation and a bounded agentic loop (Option B demo). It diagnoses bottlenecks from KPIs, evaluates a small set of candidate actions, and (with approval) applies small, safe capacity tweaks before re-running and comparing results. This is a student/analytical model only and is not an official Transnet model.
 
-Agentic loop (bounded, one iteration): Observe -> Diagnose -> Decide -> Apply -> Re-run -> Compare. Guardrails keep changes small and auditable under a fixed seed for reproducibility.
+Agentic loop (bounded, one iteration): Observe -> Diagnose -> Decide -> Apply -> Re-run -> Compare. Decide now includes bounded candidate evaluation with a default HITL approval gate, and guardrails keep changes small and auditable under a fixed seed for reproducibility.
 
 Docs: see `docs/agentic_loop_optionB.md` for the loop walkthrough.
 
@@ -20,10 +20,11 @@ python -m venv .venv
 source .venv/bin/activate
 
 python -m pip install -r requirements.txt
-python scripts/run_agentic_apply_demo.py --seed 123 --max-actions 2 --out outputs/agentic_demo
+python scripts/run_agentic_apply_demo.py --seed 123 --replications 3 --max-actions 2 --auto-apply --out outputs/agentic_demo
 ```
 
 Optional (conda): create and activate an env, then run `python -m pip install -r requirements.txt`.
+Default behavior requires approval; use `--auto-apply` for CI/demo automation or `--no-input` to stop safely after artifacts.
 
 Expected outputs (trimmed):
 
@@ -40,6 +41,9 @@ outputs/agentic_demo/
     plots/
     run.log
   decision.json
+  candidates.json
+  selected_candidate.json
+  copilot_brief.md
   overrides.json
   comparison.json
   comparison.csv
@@ -53,6 +57,9 @@ Key Outputs/Artifacts (Option B demo):
 | `outputs/agentic_demo/baseline/` | Baseline run artifacts (kpis, metadata, plots, log). |
 | `outputs/agentic_demo/after/` | After-run artifacts with overrides applied. |
 | `outputs/agentic_demo/decision.json` | Decide stage output (top bottlenecks + recommended actions). |
+| `outputs/agentic_demo/candidates.json` | Candidate bundles with per-seed objective metrics. |
+| `outputs/agentic_demo/selected_candidate.json` | Selected bundle summary (objective + overrides). |
+| `outputs/agentic_demo/copilot_brief.md` | Analyst Copilot summary for HITL approval. |
 | `outputs/agentic_demo/overrides.json` | Apply stage output (bounded config patch). |
 | `outputs/agentic_demo/comparison.json` | Compare stage output (JSON KPI deltas). |
 | `outputs/agentic_demo/comparison.csv` | Compare stage output (tabular KPI deltas). |
@@ -69,6 +76,13 @@ Key Outputs/Artifacts (Option B demo):
 - Inspect `scripts/run_agentic_apply_demo.py`, `scripts/run_simulation.py`, and `src/agent/`.
 - Inspect `src/sim/` for the SimPy model and scenario config.
 - Run `pytest -q` and re-run the demo with a different seed.
+
+## Notebooks
+
+- Index: `notebooks/README.md`
+- Main model: `notebooks/main/durban_port_simulation.ipynb`
+- Math & Physics workbook: `notebooks/math_physics/port_sim_math_physics_workbook.ipynb`
+- Validation & sanity checks: `notebooks/math_physics/model_validation_sanity_checks.ipynb`
 
 ## System flow
 
@@ -90,7 +104,7 @@ Stage ownership (code map):
 - Orchestrator: `scripts/run_agentic_apply_demo.py`
 - Observe/Re-run: `scripts/run_simulation.py` and `src/sim/model.py`
 - Diagnose: `src/agent/diagnose.py`
-- Decide: `src/agent/recommend.py` and `src/agent/actions.py`
+- Decide: `src/agent/recommend.py`, `src/agent/actions.py`, and `src/agent/search.py`
 - Apply: `src/agent/apply.py`, `src/agent/policy.py`, and `src/sim/overrides.py`
 - Compare: `src/agent/compare.py`
 
@@ -132,6 +146,7 @@ Agentic summary:
 
 - SimPy DES is a good fit for port congestion because it models queues, shared resources, and wait-time breakdowns.
 - Option B is bounded to one iteration with a fixed seed to keep A/B comparisons auditable and reproducible.
+- Decision stage evaluates a small candidate set and requires HITL approval by default.
 - Guardrails are strict: +1 deltas, max_actions, max_total_delta, and no demand/flow/dwell/data edits.
 - Interpretability is prioritized over optimality so a reviewer can trace each change to an observed bottleneck.
 
@@ -157,6 +172,7 @@ Agentic summary:
 - Missing baseline outputs: stop and report missing `kpis.csv`; rerun the demo command and check the output path.
 - Missing required KPIs: confidence is reduced; no auto-apply; add metrics or rerun the demo.
 - Low confidence (<0.5): stop after decision; rerun with complete KPIs or improve instrumentation.
+- Candidate evaluation failed: stop and inspect diagnostics; rerun with smaller replications or check config.
 - Action bounds exceeded: apply aborts or stops; inspect decision notes and reduce total deltas.
 - Non-determinism detection: if same seed/config yields inconsistent KPIs, stop and rerun; lock versions and reduce randomness.
 - Output dir not writable: abort with a path error; choose a writable `--out` directory.
@@ -177,6 +193,7 @@ Agentic summary:
 - `scripts/run_simulation.py` - deterministic demo runner (Observe/Re-run).
 - `src/agent/diagnose.py` - KPI diagnostics and confidence.
 - `src/agent/recommend.py` - bounded decisions and guardrails.
+- `src/agent/search.py` - bounded candidate evaluation and selection.
 - `src/agent/apply.py` and `src/agent/policy.py` - Apply-stage safety gate.
 - `src/agent/compare.py` - before/after KPI comparisons.
 - `src/sim/model.py` - SimPy core model.
@@ -186,7 +203,7 @@ Agentic summary:
 
 ## Additional components (optional)
 
-- Notebook: `durban_port_simulation.ipynb` for the fuller model.
+- Notebook: `notebooks/main/durban_port_simulation.ipynb` for the fuller model.
 - Interactive UI: `simulation/interactive_port_congestion_simulator/`.
 - Data pipelines: `scripts/ingest/` for unit volume and KPI extraction.
 

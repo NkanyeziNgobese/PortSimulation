@@ -1,7 +1,7 @@
 # Deloitte Option 5 Readiness Report - Durban Port Congestion Simulation
 
 ## 1) Executive Summary
-This repo implements a SimPy discrete-event simulation of container congestion at the Durban Container Terminal, centered on `durban_port_simulation.ipynb` with optional vessel/berth logic (`vessel_layer.py`), a Truck Appointment System module (`truck_tas.py`), ingestion pipelines for unit-volume Excel and KPI PDF data (`scripts/ingest/`), and an interactive web dashboard that visualizes baseline vs improved results (`simulation/interactive_port_congestion_simulator/`). Outputs include per-run plots under `figures/run_YYYYMMDD_HHMMSS/` and JSON exports under `outputs/web/`.
+This repo implements a SimPy discrete-event simulation of container congestion at the Durban Container Terminal, centered on `notebooks/main/durban_port_simulation.ipynb` with optional vessel/berth logic (`vessel_layer.py`), a Truck Appointment System module (`truck_tas.py`), ingestion pipelines for unit-volume Excel and KPI PDF data (`scripts/ingest/`), and an interactive web dashboard that visualizes baseline vs improved results (`simulation/interactive_port_congestion_simulator/`). Outputs include per-run plots under `figures/run_YYYYMMDD_HHMMSS/` and JSON exports under `outputs/web/`.
 
 Readiness verdict: Almost Ready.
 
@@ -9,11 +9,11 @@ Top 7 blockers to submission readiness:
 
 | # | Blocker | Evidence |
 | --- | --- | --- |
-| 1 | Documented integrated dwell logic (customs holds, rebooking) is not implemented in the simulation flow | `durban_port_simulation.ipynb` defines `sample_customs_hold_delay` and rebook helpers but does not set customs or rebook timestamps in container processes; `customs` resource is unused; `dwell_params` is passed but not used |
+| 1 | Documented integrated dwell logic (customs holds, rebooking) is not implemented in the simulation flow | `notebooks/main/durban_port_simulation.ipynb` defines `sample_customs_hold_delay` and rebook helpers but does not set customs or rebook timestamps in container processes; `customs` resource is unused; `dwell_params` is passed but not used |
 | 2 | Source provenance for "SOURCE-ANCHORED" parameters is missing | `vessel_params.py` and `VESSEL_LAYER_NOTES.md` reference `/mnt/data/pasted.txt` with line refs marked TBD; file is not in repo |
 | 3 | Reproducibility gaps (no pinned environment, no deterministic seeds) | No `requirements.txt` or `environment.yml`; no `random.seed` or `np.random.seed` in notebook |
 | 4 | Data path mismatch for raw ingestion inputs | `scripts/ingest/config_unit_volume.yml` expects `data/reports/unit_volume_reports`, but raw files live under `$backup/data_reports/...`; KPI ingestion expects `data/reports/annual_results` while raw PDFs are under `$backup/data_reports/annual_results` |
-| 5 | Entry point is notebook-only; CLI runner is missing and web export uses `exec` | Primary run is `durban_port_simulation.ipynb`; `src/web_export/export_results_for_web.py` executes notebook cells with `exec`, which is brittle for production reuse |
+| 5 | Entry point is notebook-only; CLI runner is missing and web export uses `exec` | Primary run is `notebooks/main/durban_port_simulation.ipynb`; `src/web_export/export_results_for_web.py` executes notebook cells with `exec`, which is brittle for production reuse |
 | 6 | Limited testing and CI | Only `scripts/ingest/smoke_test_port_terminals_kpis.py` exists; no simulation tests or CI config |
 | 7 | Scenario management and experimental rigor are weak | Baseline/improved runs exist but parameter deltas are not fully wired; no replication, no confidence intervals, no calibration run to KPI data |
 
@@ -34,7 +34,7 @@ High-level map:
 
 ```
 .
-+- durban_port_simulation.ipynb
++- notebooks/main/durban_port_simulation.ipynb
 +- README.md
 +- VESSEL_LAYER_NOTES.md
 +- vessel_layer.py
@@ -62,12 +62,12 @@ High-level map:
 ```
 
 Where the main simulation logic lives:
-- `durban_port_simulation.ipynb` contains parameters, SimPy processes, baseline/improved runs, plotting, and sensitivity tests.
+- `notebooks/main/durban_port_simulation.ipynb` contains parameters, SimPy processes, baseline/improved runs, plotting, and sensitivity tests.
 - `vessel_layer.py` and `vessel_params.py` contain optional vessel/berth dynamics.
 - `truck_tas.py` implements the Truck Appointment System process used in the notebook.
 
 How to run the project today (based on evidence):
-1. Open `durban_port_simulation.ipynb` and run all cells top-to-bottom (baseline run is default; `USE_VESSEL_LAYER` toggles vessel-driven arrivals).
+1. Open `notebooks/main/durban_port_simulation.ipynb` and run all cells top-to-bottom (baseline run is default; `USE_VESSEL_LAYER` toggles vessel-driven arrivals).
 2. Optional web dashboard export: `python src/web_export/export_results_for_web.py` then `python -m http.server 8000`, open `http://localhost:8000/simulation/interactive_port_congestion_simulator/index.html`.
 3. Optional data ingestion: `python scripts/ingest/ingest_unit_volume_reports.py` and `python scripts/ingest/ingest_port_terminals_kpis.py`.
 
@@ -112,7 +112,7 @@ python -m http.server 8000
 | Signal | Score (0-5) | Evidence and justification |
 | --- | --- | --- |
 | Clear problem framing and constraints | 4 | Problem scope and limitations are stated in notebook intro; README describes baseline vs improved and disclaimers |
-| Explicit system model (stages, queues, capacities) | 4 | SimPy resources and staged flow are defined in `durban_port_simulation.ipynb` (cranes, yard, scanners, loaders, gates) |
+| Explicit system model (stages, queues, capacities) | 4 | SimPy resources and staged flow are defined in `notebooks/main/durban_port_simulation.ipynb` (cranes, yard, scanners, loaders, gates) |
 | State management and event loop clarity | 3 | SimPy processes are explicit, but core logic is spread across a large notebook and uses mutable globals |
 | Instrumentation and KPI design | 3 | Rich KPI derivations in `_metrics_to_dataframe`, but several KPIs are defined without source timestamps |
 | Scenario management (baseline vs interventions) | 2 | Baseline/improved runs exist but interventions like customs hold reduction are not actually applied |
@@ -209,7 +209,7 @@ Missing README subsections (checklist):
 
 Reviewer path (5-minute):
 1. Read `README.md` for scope and run instructions.
-2. Skim `durban_port_simulation.ipynb` sections: Introduction, Assumptions, Experiments, Results.
+2. Skim `notebooks/main/durban_port_simulation.ipynb` sections: Introduction, Assumptions, Experiments, Results.
 3. Open `outputs/web/metadata.json` and `simulation/interactive_port_congestion_simulator/index.html` to view the dashboard outputs.
 
 Reviewer path (30-minute):
@@ -237,7 +237,7 @@ Diagrams or screenshots that should exist for a strong submission:
 | Agent task | Inputs required | Outputs produced | Guardrails |
 | --- | --- | --- | --- |
 | Generate a system flow diagram from the implemented stages | Stage list from notebook and README | `docs/diagrams/system_flow.svg` | Do not change model code or parameters |
-| Create a scenario config template for baseline/improved | Global parameters from `durban_port_simulation.ipynb` | `docs/scenarios/template.yml` | Do not run long simulations |
+| Create a scenario config template for baseline/improved | Global parameters from `notebooks/main/durban_port_simulation.ipynb` | `docs/scenarios/template.yml` | Do not run long simulations |
 | Build a results summary script for `outputs/web` | `outputs/web/baseline.json`, `outputs/web/improved.json` | `docs/results_summary.md` | Do not overwrite existing outputs |
 | Produce a data provenance index | `data/benchmarks/port_efficiency_benchmarks.md`, `vessel_params.py` | `docs/data_sources.md` | Do not add new sources or claims |
 | Add deterministic demo outputs | Seed value and short sim time | `outputs/demo/` JSON + plots | Do not modify notebook logic |
@@ -250,10 +250,10 @@ Phase 1 (must-have for submission):
 
 | Item | What to change | Where | Acceptance criteria |
 | --- | --- | --- | --- |
-| 1 | Implement customs hold and rebooking logic or remove those claims | `durban_port_simulation.ipynb`, `README.md` | Customs/rebook timestamps exist in metrics or claims are removed |
+| 1 | Implement customs hold and rebooking logic or remove those claims | `notebooks/main/durban_port_simulation.ipynb`, `README.md` | Customs/rebook timestamps exist in metrics or claims are removed |
 | 2 | Add pinned environment file and update install docs | `requirements.txt`, `README.md` | `pip install -r requirements.txt` succeeds |
 | 3 | Add CLI runner for baseline/improved runs | `scripts/run_simulation.py` | `python scripts/run_simulation.py --scenario baseline` produces outputs |
-| 4 | Add deterministic seeding and run metadata | `durban_port_simulation.ipynb` or runner script | Same seed yields identical KPIs; seed recorded in output metadata |
+| 4 | Add deterministic seeding and run metadata | `notebooks/main/durban_port_simulation.ipynb` or runner script | Same seed yields identical KPIs; seed recorded in output metadata |
 | 5 | Reconcile raw data paths and document data layout | `scripts/ingest/config_unit_volume.yml`, `scripts/ingest/ingest_port_terminals_kpis.py`, `data/README.md` | Ingestion runs without manual path edits |
 | 6 | Add a results summary for baseline vs improved | `docs/results.md` | Summary includes key KPIs and plots from the latest run |
 | 7 | Add simulation smoke tests and CI | `tests/`, `.github/workflows/ci.yml` | CI runs a short sim and ingestion smoke test |
@@ -280,7 +280,7 @@ Key files inspected:
 | File | Notes |
 | --- | --- |
 | `README.md` | Project overview, run steps, dependencies, outputs |
-| `durban_port_simulation.ipynb` | Main simulation logic, experiments, plots |
+| `notebooks/main/durban_port_simulation.ipynb` | Main simulation logic, experiments, plots |
 | `vessel_layer.py` | Vessel/berth logic and crane pools |
 | `vessel_params.py` | Vessel assumptions and parameter tags |
 | `truck_tas.py` | Truck appointment system logic |
@@ -315,9 +315,9 @@ python - <<'PY' (list notebook cell indices)
 python - <<'PY' (scan cells for keywords)
 python - <<'PY' (scan cells for function names)
 python - <<'PY' (print selected functions)
-rg -n "customs" durban_port_simulation.ipynb
+rg -n "customs" notebooks/main/durban_port_simulation.ipynb
 python - <<'PY' (extract sample_pickup_request_delay cell)
-rg -n "pickup_request" durban_port_simulation.ipynb
+rg -n "pickup_request" notebooks/main/durban_port_simulation.ipynb
 rg --files -g "requirements*"
 rg --files -g "*.yml" -g "*.yaml"
 Get-Content -Path scripts\ingest\config_unit_volume.yml
@@ -334,20 +334,20 @@ python -c "import sys; print(sys.version)"
 python -c "import simpy; print('simpy ok')"
 python -c "import pandas, numpy; print('pandas/numpy ok')"
 python -c "import matplotlib, seaborn; print('mpl/seaborn ok')"
-rg -n "seed" durban_port_simulation.ipynb
+rg -n "seed" notebooks/main/durban_port_simulation.ipynb
 python - <<'PY' (list markdown headings)
 python - <<'PY' (extract Model Scope and Limitations markdown)
 python - <<'PY' (extract Phase 2 markdown)
 python - <<'PY' (extract Experiment Design markdown)
-rg -n "DWELL_PARAMS_BASE|DWELL_PARAMS_IMP" durban_port_simulation.ipynb
-rg -n "NIGHT_SHIFT_MULTIPLIER" durban_port_simulation.ipynb
-rg -n "env = simpy.Environment|env2 = simpy.Environment|env3 = simpy.Environment" durban_port_simulation.ipynb
+rg -n "DWELL_PARAMS_BASE|DWELL_PARAMS_IMP" notebooks/main/durban_port_simulation.ipynb
+rg -n "NIGHT_SHIFT_MULTIPLIER" notebooks/main/durban_port_simulation.ipynb
+rg -n "env = simpy.Environment|env2 = simpy.Environment|env3 = simpy.Environment" notebooks/main/durban_port_simulation.ipynb
 python - <<'PY' (print baseline run cell)
 python - <<'PY' (print _metrics_to_dataframe cell)
 python - <<'PY' (print plot cell)
-rg -n "customs_queue_enter|customs_inspection_start|customs_hold_start|rebook_start|rebook_end" durban_port_simulation.ipynb
-rg -n "customs_queue|customs_hold|customs_inspection" durban_port_simulation.ipynb
-rg -n "schedule_pickup_request|sample_pickup_request_time|maybe_customs_hold|maybe_rebook_pickup" durban_port_simulation.ipynb
+rg -n "customs_queue_enter|customs_inspection_start|customs_hold_start|rebook_start|rebook_end" notebooks/main/durban_port_simulation.ipynb
+rg -n "customs_queue|customs_hold|customs_inspection" notebooks/main/durban_port_simulation.ipynb
+rg -n "schedule_pickup_request|sample_pickup_request_time|maybe_customs_hold|maybe_rebook_pickup" notebooks/main/durban_port_simulation.ipynb
 ```
 
 Errors encountered:

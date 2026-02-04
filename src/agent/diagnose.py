@@ -175,6 +175,10 @@ def _diagnose_dataframe(df: pd.DataFrame, input_source: str) -> Dict[str, object
     mean_total = _safe_mean(df["total_time"]) if "total_time" in df.columns else None
     p95_total = _safe_p95(df["total_time"]) if "total_time" in df.columns else None
     # A higher p95 indicates more extreme delays for some containers, which is important in congestion contexts.
+    # p95 means: 95% of containers have total_time ≤ x, where x is the p95 value.
+    # So if p95 is larger, that means the 95% threshold is higher — 
+    # containers are taking longer, not faster. A larger p95 indicates a worse tail (more extreme delays). 
+    # A smaller p95 indicates the tail improved (fewer long delays).
 
     stage_rankings = []
     for stage in STAGE_CANDIDATES:

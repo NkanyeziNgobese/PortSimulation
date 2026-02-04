@@ -95,7 +95,7 @@ stateDiagram-v2
 ```mermaid
 flowchart LR
   subgraph Notebook["Notebook flow"]
-    NB[durban_port_simulation.ipynb]
+    NB[notebooks/main/durban_port_simulation.ipynb]
     NB --> VL[vessel_layer.py]
     NB --> TAS[truck_tas.py]
   end
