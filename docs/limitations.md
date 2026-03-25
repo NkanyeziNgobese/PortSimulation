@@ -15,7 +15,7 @@ This section documents current, evidence-based limitations of the project.
 
 ## Data and provenance
 
-- Raw source files referenced by ingestion configs live under `$backup/` in this workspace and are not included in the repo.
+- Raw source files referenced by ingestion configs live under `platform/port-ops-intelligence-platform/data/_backup/` in this workspace and are not included in the repo.
 - Vessel-layer parameters previously tied to a missing source file remain assumptions until sources are provided.
 - The web export path uses notebook execution to generate JSON, which is brittle compared to a module API.
 

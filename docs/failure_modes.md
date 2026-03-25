@@ -4,14 +4,14 @@ This document lists known failure scenarios and how the current system responds.
 
 ## Missing data files
 Scenario:
-- `data/processed/unit_volume/unit_volume_long.csv` is missing and the notebook tries to load it.
+- `platform/port-ops-intelligence-platform/data/processed/unit_volume/unit_volume_long.csv` is missing and the notebook tries to load it.
 
 Current behavior:
 - The notebook raises a `ValueError` when the file or required columns are missing.
 - The web export script logs a warning and falls back to a synthetic arrival profile.
 
 Recovery:
-- Run `python scripts/ingest/ingest_unit_volume_reports.py` with valid input files.
+- Run `python platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_unit_volume_reports.py` with valid input files.
 - Or set the arrival profile path to `None` to use the synthetic fallback.
 
 ## Invalid parameters (negative capacities or rates)

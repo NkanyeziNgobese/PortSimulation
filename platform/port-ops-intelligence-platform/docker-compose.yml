@@ -1,0 +1,21 @@
+﻿version: "3.9"
+
+services:
+  # kafka:
+  #   image: confluentinc/cp-kafka:latest
+  #   ports:
+  #     - "9092:9092"
+  #   # TODO: wire brokers, zookeeper/kraft, and topics.
+
+  # warehouse:
+  #   image: postgres:15
+  #   ports:
+  #     - "5432:5432"
+  #   # TODO: add volumes, users, and dbt wiring.
+
+  # minio:
+  #   image: minio/minio:latest
+  #   command: server /data
+  #   ports:
+  #     - "9000:9000"
+  #   # TODO: configure buckets for Bronze/Silver/Gold.

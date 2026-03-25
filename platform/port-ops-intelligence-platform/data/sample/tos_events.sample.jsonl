@@ -1,0 +1,2 @@
+﻿{"source_event_id":"tos-2026-02-04-1001","container_id":"MSCU1234567","terminal_code":"DCT","event_type":"GATE_IN","event_time":"2026-02-04T06:58:00Z","ingest_time":"2026-02-04T06:58:10Z","status":"OK"}
+{"source_event_id":"tos-2026-02-04-1002","container_id":"MSCU1234567","terminal_code":"DCT","event_type":"YARD_MOVE","event_time":"2026-02-04T07:22:15Z","ingest_time":"2026-02-04T07:22:28Z","status":"OK"}

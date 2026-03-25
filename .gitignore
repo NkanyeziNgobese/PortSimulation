@@ -1,5 +1,6 @@
 # Big report exports
-data/reports/
+platform/port-ops-intelligence-platform/data/reports/
+platform/port-ops-intelligence-platform/data/_backup/
 presentation_practice
 
 # Big CSVs (adjust paths if under /data)

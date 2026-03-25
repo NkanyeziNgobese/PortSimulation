@@ -111,8 +111,8 @@ flowchart LR
   end
 
   subgraph Ingest["Ingestion pipelines"]
-    IU[scripts/ingest/ingest_unit_volume_reports.py]
-    IK[scripts/ingest/ingest_port_terminals_kpis.py]
+    IU[platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_unit_volume_reports.py]
+    IK[platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_port_terminals_kpis.py]
   end
 ```
 

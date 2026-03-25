@@ -205,7 +205,7 @@ Agentic summary:
 
 - Notebook: `notebooks/main/durban_port_simulation.ipynb` for the fuller model.
 - Interactive UI: `simulation/interactive_port_congestion_simulator/`.
-- Data pipelines: `scripts/ingest/` for unit volume and KPI extraction.
+- Data pipelines: `platform/port-ops-intelligence-platform/src/ingestion/batch/` for unit volume and KPI extraction.
 
 ## Troubleshooting
 

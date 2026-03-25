@@ -1,7 +1,7 @@
 # Deloitte Option 5 Readiness Report - Durban Port Congestion Simulation
 
 ## 1) Executive Summary
-This repo implements a SimPy discrete-event simulation of container congestion at the Durban Container Terminal, centered on `notebooks/main/durban_port_simulation.ipynb` with optional vessel/berth logic (`vessel_layer.py`), a Truck Appointment System module (`truck_tas.py`), ingestion pipelines for unit-volume Excel and KPI PDF data (`scripts/ingest/`), and an interactive web dashboard that visualizes baseline vs improved results (`simulation/interactive_port_congestion_simulator/`). Outputs include per-run plots under `figures/run_YYYYMMDD_HHMMSS/` and JSON exports under `outputs/web/`.
+This repo implements a SimPy discrete-event simulation of container congestion at the Durban Container Terminal, centered on `notebooks/main/durban_port_simulation.ipynb` with optional vessel/berth logic (`vessel_layer.py`), a Truck Appointment System module (`truck_tas.py`), ingestion pipelines for unit-volume Excel and KPI PDF data (`platform/port-ops-intelligence-platform/src/ingestion/batch/`), and an interactive web dashboard that visualizes baseline vs improved results (`simulation/interactive_port_congestion_simulator/`). Outputs include per-run plots under `figures/run_YYYYMMDD_HHMMSS/` and JSON exports under `outputs/web/`.
 
 Readiness verdict: Almost Ready.
 
@@ -12,9 +12,9 @@ Top 7 blockers to submission readiness:
 | 1 | Documented integrated dwell logic (customs holds, rebooking) is not implemented in the simulation flow | `notebooks/main/durban_port_simulation.ipynb` defines `sample_customs_hold_delay` and rebook helpers but does not set customs or rebook timestamps in container processes; `customs` resource is unused; `dwell_params` is passed but not used |
 | 2 | Source provenance for "SOURCE-ANCHORED" parameters is missing | `vessel_params.py` and `VESSEL_LAYER_NOTES.md` reference `/mnt/data/pasted.txt` with line refs marked TBD; file is not in repo |
 | 3 | Reproducibility gaps (no pinned environment, no deterministic seeds) | No `requirements.txt` or `environment.yml`; no `random.seed` or `np.random.seed` in notebook |
-| 4 | Data path mismatch for raw ingestion inputs | `scripts/ingest/config_unit_volume.yml` expects `data/reports/unit_volume_reports`, but raw files live under `$backup/data_reports/...`; KPI ingestion expects `data/reports/annual_results` while raw PDFs are under `$backup/data_reports/annual_results` |
+| 4 | Data path mismatch for raw ingestion inputs | `platform/port-ops-intelligence-platform/src/ingestion/batch/config_unit_volume.yml` expects `platform/port-ops-intelligence-platform/data/reports/unit_volume_reports`, but raw files live under `platform/port-ops-intelligence-platform/data/_backup/data_reports/...`; KPI ingestion expects `platform/port-ops-intelligence-platform/data/reports/annual_results` while raw PDFs are under `platform/port-ops-intelligence-platform/data/_backup/data_reports/annual_results` |
 | 5 | Entry point is notebook-only; CLI runner is missing and web export uses `exec` | Primary run is `notebooks/main/durban_port_simulation.ipynb`; `src/web_export/export_results_for_web.py` executes notebook cells with `exec`, which is brittle for production reuse |
-| 6 | Limited testing and CI | Only `scripts/ingest/smoke_test_port_terminals_kpis.py` exists; no simulation tests or CI config |
+| 6 | Limited testing and CI | Only `platform/port-ops-intelligence-platform/src/ingestion/batch/smoke_test_port_terminals_kpis.py` exists; no simulation tests or CI config |
 | 7 | Scenario management and experimental rigor are weak | Baseline/improved runs exist but parameter deltas are not fully wired; no replication, no confidence intervals, no calibration run to KPI data |
 
 Top 7 quick wins (highest ROI):
@@ -25,7 +25,7 @@ Top 7 quick wins (highest ROI):
 | Add deterministic seeding and record the seed in run metadata | S | Use `random.seed` and `np.random.seed` once per run |
 | Align docs with code by implementing customs/rebook logic or removing claims | M | Fixes credibility gap in experiments and scope |
 | Add a CLI runner (e.g., `scripts/run_simulation.py`) for baseline/improved | M | Makes Option 5 reviewers able to run without Jupyter |
-| Fix raw data path alignment and document data provenance | S | Update config paths or add a `data/README.md` mapping `$backup` to `data/reports` |
+| Fix raw data path alignment and document data provenance | S | Update config paths or add a `platform/port-ops-intelligence-platform/data/README.md` mapping `platform/port-ops-intelligence-platform/data/_backup` to `platform/port-ops-intelligence-platform/data/reports` |
 | Add a short results summary (markdown) based on existing `outputs/web` | S | Enables quick review without running notebook |
 | Add minimal smoke tests and CI (short-run sim + ingestion) | M | Signals engineering hygiene |
 
@@ -41,20 +41,20 @@ High-level map:
 +- vessel_params.py
 +- truck_tas.py
 +- src/
-¦  +- web_export/export_results_for_web.py
+  +- web_export/export_results_for_web.py
 +- scripts/
-¦  +- ingest/
-¦     +- ingest_unit_volume_reports.py
-¦     +- ingest_port_terminals_kpis.py
-¦     +- smoke_test_port_terminals_kpis.py
-¦     +- config_unit_volume.yml
-¦     +- README.md
-¦     +- README_port_terminals_kpis.md
+  +- ingest/
+     +- ingest_unit_volume_reports.py
+     +- ingest_port_terminals_kpis.py
+     +- smoke_test_port_terminals_kpis.py
+     +- config_unit_volume.yml
+     +- README.md
+     +- README_port_terminals_kpis.md
 +- data/
-¦  +- benchmarks/port_efficiency_benchmarks.md
-¦  +- processed/
-¦     +- unit_volume/
-¦     +- port_terminals_kpis/
+  +- benchmarks/port_efficiency_benchmarks.md
+  +- processed/
+     +- unit_volume/
+     +- port_terminals_kpis/
 +- outputs/web/
 +- figures/
 +- simulation/interactive_port_congestion_simulator/
@@ -69,7 +69,7 @@ Where the main simulation logic lives:
 How to run the project today (based on evidence):
 1. Open `notebooks/main/durban_port_simulation.ipynb` and run all cells top-to-bottom (baseline run is default; `USE_VESSEL_LAYER` toggles vessel-driven arrivals).
 2. Optional web dashboard export: `python src/web_export/export_results_for_web.py` then `python -m http.server 8000`, open `http://localhost:8000/simulation/interactive_port_congestion_simulator/index.html`.
-3. Optional data ingestion: `python scripts/ingest/ingest_unit_volume_reports.py` and `python scripts/ingest/ingest_port_terminals_kpis.py`.
+3. Optional data ingestion: `python platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_unit_volume_reports.py` and `python platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_port_terminals_kpis.py`.
 
 Minimum viable entrypoint (proposed, not implemented):
 - `scripts/run_simulation.py --scenario baseline|improved --seed 123 --out outputs/run_YYYYMMDD_HHMMSS/` to run without Jupyter and write results + metadata.
@@ -85,10 +85,10 @@ Hard-coded paths and missing data:
 
 | Path | Issue |
 | --- | --- |
-| `data/processed/unit_volume/unit_volume_long.csv` | Required by `load_teu_arrival_profile`; file exists but is large (562MB) and read via CSV every run |
-| `data/processed/unit_volume/unit_volume_wide.csv` | Fallback profile; exists |
-| `data/reports/unit_volume_reports` | Expected by `scripts/ingest/config_unit_volume.yml` but not present; raw data sits under `$backup/data_reports/unit_volume_reports` |
-| `data/reports/annual_results` | Expected by `scripts/ingest/ingest_port_terminals_kpis.py` but not present; raw PDFs under `$backup/data_reports/annual_results` |
+| `platform/port-ops-intelligence-platform/data/processed/unit_volume/unit_volume_long.csv` | Required by `load_teu_arrival_profile`; file exists but is large (562MB) and read via CSV every run |
+| `platform/port-ops-intelligence-platform/data/processed/unit_volume/unit_volume_wide.csv` | Fallback profile; exists |
+| `platform/port-ops-intelligence-platform/data/reports/unit_volume_reports` | Expected by `platform/port-ops-intelligence-platform/src/ingestion/batch/config_unit_volume.yml` but not present; raw data sits under `platform/port-ops-intelligence-platform/data/_backup/data_reports/unit_volume_reports` |
+| `platform/port-ops-intelligence-platform/data/reports/annual_results` | Expected by `platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_port_terminals_kpis.py` but not present; raw PDFs under `platform/port-ops-intelligence-platform/data/_backup/data_reports/annual_results` |
 | `/mnt/data/pasted.txt` | Referenced as source in `vessel_params.py` and `VESSEL_LAYER_NOTES.md` but not in repo |
 
 Determinism:
@@ -97,12 +97,12 @@ Determinism:
 Outputs:
 - Plots saved per run under `figures/run_YYYYMMDD_HHMMSS/`.
 - Web export JSON written to `outputs/web/` via `src/web_export/export_results_for_web.py`.
-- Processed datasets written under `data/processed/` by ingestion scripts.
+- Processed datasets written under `platform/port-ops-intelligence-platform/data/processed/` by ingestion scripts.
 
 Concrete run commands that should exist in README:
 ```
-python scripts/ingest/ingest_unit_volume_reports.py
-python scripts/ingest/ingest_port_terminals_kpis.py
+python platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_unit_volume_reports.py
+python platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_port_terminals_kpis.py
 python src/web_export/export_results_for_web.py
 python -m http.server 8000
 ```
@@ -180,7 +180,7 @@ Interpretability:
 
 Missing experiments that would strengthen submission (feasible without major rewrites):
 - Replicated runs with fixed seeds and confidence intervals.
-- Calibration run that compares simulated KPI distributions to `data/processed/port_terminals_kpis`.
+- Calibration run that compares simulated KPI distributions to `platform/port-ops-intelligence-platform/data/processed/port_terminals_kpis`.
 - Vessel layer on/off comparison with identical seed and arrival profile.
 - Gate-lane and scanner capacity sensitivity sweeps with summarized trade-offs.
 - Baseline vs improved scenario where the documented customs/rebook changes are actually applied.
@@ -215,7 +215,7 @@ Reviewer path (5-minute):
 Reviewer path (30-minute):
 1. Run `python src/web_export/export_results_for_web.py` and open the web UI to confirm reproducible outputs.
 2. Inspect `vessel_layer.py`, `truck_tas.py`, and `vessel_params.py` for model structure and assumptions.
-3. Review `data/benchmarks/port_efficiency_benchmarks.md` and processed KPI data in `data/processed/port_terminals_kpis/`.
+3. Review `platform/port-ops-intelligence-platform/data/benchmarks/port_efficiency_benchmarks.md` and processed KPI data in `platform/port-ops-intelligence-platform/data/processed/port_terminals_kpis/`.
 4. Review `figures/run_*/` to see distributions and bottlenecks.
 
 Diagrams or screenshots that should exist for a strong submission:
@@ -227,9 +227,9 @@ Diagrams or screenshots that should exist for a strong submission:
 - Web dashboard screenshot showing bottleneck ranking and tail behavior.
 
 ## 8) Quality, Testing, and Safety Checks
-- Tests: only `scripts/ingest/smoke_test_port_terminals_kpis.py` exists; no simulation tests or CI.
+- Tests: only `platform/port-ops-intelligence-platform/src/ingestion/batch/smoke_test_port_terminals_kpis.py` exists; no simulation tests or CI.
 - Error handling: ingestion scripts validate inputs; simulation raises errors on missing data but does not catch or recover; web export patches missing arrival profile paths.
-- Security and privacy: no API keys detected; raw data in `$backup` should be checked for licensing and redistribution permissions.
+- Security and privacy: no API keys detected; raw data in `platform/port-ops-intelligence-platform/data/_backup` should be checked for licensing and redistribution permissions.
 - Performance: simulation reads a large CSV (`unit_volume_long.csv`) each run; results are stored in memory lists without chunking.
 
 ## 9) Small Agent Opportunities (Targeted)
@@ -239,7 +239,7 @@ Diagrams or screenshots that should exist for a strong submission:
 | Generate a system flow diagram from the implemented stages | Stage list from notebook and README | `docs/diagrams/system_flow.svg` | Do not change model code or parameters |
 | Create a scenario config template for baseline/improved | Global parameters from `notebooks/main/durban_port_simulation.ipynb` | `docs/scenarios/template.yml` | Do not run long simulations |
 | Build a results summary script for `outputs/web` | `outputs/web/baseline.json`, `outputs/web/improved.json` | `docs/results_summary.md` | Do not overwrite existing outputs |
-| Produce a data provenance index | `data/benchmarks/port_efficiency_benchmarks.md`, `vessel_params.py` | `docs/data_sources.md` | Do not add new sources or claims |
+| Produce a data provenance index | `platform/port-ops-intelligence-platform/data/benchmarks/port_efficiency_benchmarks.md`, `vessel_params.py` | `docs/data_sources.md` | Do not add new sources or claims |
 | Add deterministic demo outputs | Seed value and short sim time | `outputs/demo/` JSON + plots | Do not modify notebook logic |
 | Validate data path alignment | Repo tree and config files | `docs/data_path_audit.md` | Do not move or delete files |
 | Generate KPI dictionary from dataframe columns | `outputs/web/metadata.json` | `docs/metrics_dictionary.md` | No changes to metric definitions |
@@ -254,7 +254,7 @@ Phase 1 (must-have for submission):
 | 2 | Add pinned environment file and update install docs | `requirements.txt`, `README.md` | `pip install -r requirements.txt` succeeds |
 | 3 | Add CLI runner for baseline/improved runs | `scripts/run_simulation.py` | `python scripts/run_simulation.py --scenario baseline` produces outputs |
 | 4 | Add deterministic seeding and run metadata | `notebooks/main/durban_port_simulation.ipynb` or runner script | Same seed yields identical KPIs; seed recorded in output metadata |
-| 5 | Reconcile raw data paths and document data layout | `scripts/ingest/config_unit_volume.yml`, `scripts/ingest/ingest_port_terminals_kpis.py`, `data/README.md` | Ingestion runs without manual path edits |
+| 5 | Reconcile raw data paths and document data layout | `platform/port-ops-intelligence-platform/src/ingestion/batch/config_unit_volume.yml`, `platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_port_terminals_kpis.py`, `platform/port-ops-intelligence-platform/data/README.md` | Ingestion runs without manual path edits |
 | 6 | Add a results summary for baseline vs improved | `docs/results.md` | Summary includes key KPIs and plots from the latest run |
 | 7 | Add simulation smoke tests and CI | `tests/`, `.github/workflows/ci.yml` | CI runs a short sim and ingestion smoke test |
 | 8 | Add run output metadata and versioned outputs | `outputs/` structure and export script | Each run has `metadata.json` with config and run time |
@@ -266,7 +266,7 @@ Phase 2 (nice-to-have polish):
 | --- | --- | --- | --- |
 | 1 | Extract core simulation into a package module | `src/` package + notebook import | Notebook runs using package functions |
 | 2 | Add scenario config runner and sweep support | `scripts/run_simulation.py`, `docs/scenarios/` | Multiple scenarios run from config without manual edits |
-| 3 | Add calibration report against KPI data | `docs/calibration.md` | Calibration uses `data/processed/port_terminals_kpis` |
+| 3 | Add calibration report against KPI data | `docs/calibration.md` | Calibration uses `platform/port-ops-intelligence-platform/data/processed/port_terminals_kpis` |
 | 4 | Add replication and confidence intervals | Notebook or runner | Results include mean and CI across seeds |
 | 5 | Optimize arrival data loading | `load_teu_arrival_profile` | Uses parquet or cached subset to reduce load time |
 | 6 | Expand web dashboard to compare runs | `simulation/interactive_port_congestion_simulator/app.js` | User can select run timestamps |
@@ -287,10 +287,10 @@ Key files inspected:
 | `src/web_export/export_results_for_web.py` | Notebook execution for web export |
 | `simulation/interactive_port_congestion_simulator/README.md` | Web dashboard instructions |
 | `simulation/interactive_port_congestion_simulator/app.js` | Dashboard logic and KPI calculations |
-| `scripts/ingest/ingest_unit_volume_reports.py` | Excel ingestion pipeline |
-| `scripts/ingest/ingest_port_terminals_kpis.py` | KPI PDF extraction |
-| `scripts/ingest/config_unit_volume.yml` | Ingestion configuration and paths |
-| `data/benchmarks/port_efficiency_benchmarks.md` | Benchmark ranges and suggested sensitivity tests |
+| `platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_unit_volume_reports.py` | Excel ingestion pipeline |
+| `platform/port-ops-intelligence-platform/src/ingestion/batch/ingest_port_terminals_kpis.py` | KPI PDF extraction |
+| `platform/port-ops-intelligence-platform/src/ingestion/batch/config_unit_volume.yml` | Ingestion configuration and paths |
+| `platform/port-ops-intelligence-platform/data/benchmarks/port_efficiency_benchmarks.md` | Benchmark ranges and suggested sensitivity tests |
 | `outputs/web/metadata.json` | Exported KPI metadata |
 
 Commands executed:
